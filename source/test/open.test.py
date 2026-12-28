@@ -1,0 +1,26 @@
+"""Opening: fresh start plays it and lands on Today; unfinished work does not. python3 build.py --sample first."""
+import os,sys
+from playwright.sync_api import sync_playwright
+bad=[]
+def ok(n,c,x=''):
+    print(('ok   ' if c else 'FAIL ')+n,x if not c else '');c or bad.append(n)
+vis=lambda h:"Object.defineProperty(document,'hidden',{value:%s,configurable:true});document.dispatchEvent(new Event('visibilitychange',{bubbles:true}))"%h
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path='/usr/bin/google-chrome')
+    def run(js,away=None):
+        g=b.new_context(viewport=dict(width=414,height=848)).new_page();g.on('pageerror',lambda e:(print('ERR',e),bad.append('error')));g.goto('file://'+os.path.abspath('out/forge-sample.html'));R=lambda:g.wait_for_function('window.FORGE&&FORGE.ready');R();g.evaluate('FORGE.A.start()');g.evaluate(js) if js else 0;g.wait_for_timeout(150)
+        if away is None:g.evaluate(vis('true')+";dispatchEvent(new Event('pagehide'))");g.reload();R()
+        else:
+            g.evaluate(vis('true'));g.evaluate(f"(()=>{{const n=Date.now;Date.now=()=>n()+{away}*6e4}})()");g.evaluate(vis('false'))
+        r=g.evaluate("[FORGE.S.v,!!document.querySelector('.spl'),FORGE.S.sheet&&FORGE.S.sheet[0]]");
+        if r[1]:g.wait_for_timeout(2900);r.append(g.evaluate("!document.querySelector('.spl')"))
+        g.context.close();return r
+    for v in('progress','library','settings','streak'):r=run(f"FORGE.A.go('{v}')");ok(f'Closed on {v}: opening, then Today',r==['today',True,None,True],r)
+    r=run("FORGE.A.go('progress');FORGE.A.sheet('weight')");ok('An untouched sheet does not come back',r[:3]==['today',True,None],r)
+    r=run("FORGE.A.edit('push')");ok('An unchanged routine does not come back',r[:2]==['today',True],r)
+    r=run("FORGE.A.edit('push');FORGE.A.eds(1,'sets',1)");ok('An edited routine does',r[:2]==['editor',False],r)
+    r=run("FORGE.A.begin('push');FORGE.A.log(0,0)");ok('A workout in progress does, with no opening',r[:2]==['active',False],r)
+    r=run("FORGE.A.go('progress')",1);ok('One minute away: same page',r[:2]==['progress',False],r)
+    r=run("FORGE.A.go('progress')",15);ok('Fifteen minutes away: opening, then Today',r==['today',True,None,True],r)
+    r=run("FORGE.A.begin('push')",15);ok('Fifteen minutes away in a workout: stays',r[:2]==['active',False],r)
+print(len(bad),'failed',bad);sys.exit(bool(bad))
