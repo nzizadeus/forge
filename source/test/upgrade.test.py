@@ -17,10 +17,10 @@ with sync_playwright() as p:
     J("FORGE.A.begin('push')");J("FORGE.D.active.ex.forEach((e,i)=>e.sets&&e.sets.forEach((q,k)=>{if(q.w==null)q.w=10;FORGE.A.log(i,k)}));FORGE.A['finish!']()");J("FORGE.A.begin('pull');FORGE.A.log(0,0);FORGE.S.sheet=null;FORGE.A.go('today')");g.wait_for_timeout(500);old=J('FORGE.D')
     [shutil.copy('dist/'+f,'/tmp/up/forge') for f in os.listdir('dist')];g.reload();g.wait_for_timeout(2500);wait()
     for _ in range(3):
-        if J('FORGE.D.schema')==3:break
+        if J('FORGE.D.schema')==3 and J('!!FORGE.t'):break
         g.reload();g.wait_for_timeout(2000);wait()
-    new=J('FORGE.D');ok('New version took over by itself',new['schema']==3)
-    diff=[k for k in old if k not in('u','schema','applied','profile') and new.get(k)!=old[k]];ok('Every saved part is identical: workouts, routines, weights, measurements, baselines, open workout',diff==[],diff);ok('Profile kept',all(new['profile'].get(k)==v for k,v in old['profile'].items() if v))
+    new=J('FORGE.D');[x.update(name='Forge 80') for x in old['programs'] if x['name']=='FORGE 80'];[x.pop('u',None) for x in old['programs']+new['programs']];ok('New version took over by itself',new['schema']==3)
+    diff=[k for k in old if k not in('u','schema','applied','profile') and new.get(k)!=old[k]];ok('Every saved part is identical: workouts, routines, weights, measurements, baselines, open workout',diff==[],[(k,old[k],new[k]) for k in diff][:1]);ok('Profile kept',all(new['profile'].get(k)==v for k,v in old['profile'].items() if v))
     m={x['id']:(x['from'],x['to']) for x in new['milestones']};ok('Milestones start from the real numbers',m=={'ms-pullup':(5,10),'ms-dip':(5,15),'ms-bench':(60,80),'ms-incline':(17.5,25),'ms-shoulder':(17.5,22.5),'ms-body':(old['weights'][0]['kg'],85),'ms-muscleup':(0,1)},m);ok('Nothing counted as reached that was not',all(not x.get('done') for x in new['milestones']))
     ok('Reminders stay off until switched on',new['coach']['notify']['on'] is False)
     J("FORGE.A.go('settings');FORGE.A.sheet('restore');FORGE.A.sheet('snaps')");g.wait_for_timeout(300);ok('Copy from before the update is listed','Before the version 7 update' in g.locator('.sheet').inner_text());g.locator('[data-a="snap:before-7"]').click();g.wait_for_timeout(300);J("FORGE.A.doimp('replace')");g.wait_for_timeout(400);ok('And restores',J('FORGE.D.sessions.length')==len(old['sessions']) and J('FORGE.D.sessions[0].ex')==old['sessions'][0]['ex'])
@@ -28,9 +28,9 @@ with sync_playwright() as p:
     d=c.new_cdp_session(g);R=[];d.on('ServiceWorker.workerRegistrationUpdated',lambda e:R.extend(e['registrations']));d.send('ServiceWorker.enable');g.wait_for_timeout(300);rid=R[-1]['registrationId']
     def push(**m):
         d.send('ServiceWorker.deliverPushMessage',dict(origin='http://127.0.0.1:8766',registrationId=rid,data=json.dumps(m)));g.wait_for_timeout(500);return J("navigator.serviceWorker.ready.then(r=>r.getNotifications()).then(n=>n.map(x=>[x.title,x.body,x.tag]))")
-    day=J("new Date().toLocaleDateString('en-CA')");n=push(title='FORGE',body='Bench is waiting.',kind='missed',date='2099-01-01',tag='missed',url='#late');ok('A push shows its message',['FORGE','Bench is waiting.','missed'] in n,n)
-    n=push(title='FORGE',body='Changed text.',kind='missed',date='2099-01-01',tag='missed',url='#late');ok('A repeat replaces the first, no duplicate',len([x for x in n if x[2]=='missed'])==1)
-    n=push(title='FORGE',body='You have not started.',kind='morning',date=day,tag='morning',url='#start');ok('Already trained: the message changes on arrival',any('Already done' in x[1] or 'under way' in x[1] for x in n),n)
+    day=J("new Date().toLocaleDateString('en-CA')");n=push(title='Forge',body='Bench is waiting.',kind='missed',date='2099-01-01',tag='missed',url='#late');ok('A push shows its message',['Forge','Bench is waiting.','missed'] in n,n)
+    n=push(title='Forge',body='Changed text.',kind='missed',date='2099-01-01',tag='missed',url='#late');ok('A repeat replaces the first, no duplicate',len([x for x in n if x[2]=='missed'])==1)
+    n=push(title='Forge',body='You have not started.',kind='morning',date=day,tag='morning',url='#start');ok('Already trained: the message changes on arrival',any('Already done' in x[1] or 'under way' in x[1] for x in n),n)
     # local test notification through the real permission and service worker
     J("FORGE.A.close();FORGE.A.go('notes')");g.locator('[data-a="ntest"]').click();g.wait_for_timeout(500);ok('Send test notification really shows one',any('from the app itself' in x[1] for x in J("navigator.serviceWorker.ready.then(r=>r.getNotifications()).then(n=>n.map(x=>[x.title,x.body]))")))
     c.set_offline(True);g.reload();wait();ok('Opens offline',J('FORGE.D.schema')==3);J("FORGE.A.go('weekv')");ok('Rings work offline',g.locator('.rs').count()>=1)

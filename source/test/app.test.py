@@ -88,7 +88,7 @@ with sync_playwright() as p:
     # file restore on a device with no online copy
     g=phone(cl=False);A('start');A('go:progress');A('go:settings');A('sheet:restore');g.set_input_files('#bk','/tmp/bk.json');g.wait_for_selector('[data-a="doimp:replace"]');A('doimp:replace');g.wait_for_timeout(300);ok('Restore from a file',J('JSON.stringify(FORGE.D.sessions.map(s=>({...s,u:0})))')==before)
     g.reload();g.wait_for_function('window.FORGE&&FORGE.ready');ok('Restored data survives a restart',J('JSON.stringify(FORGE.D.sessions.map(s=>({...s,u:0})))')==before)
-    open('/tmp/bad.json','w').write('{}');A('go:progress');A('go:settings');A('sheet:restore');g.set_input_files('#bk','/tmp/bad.json');g.wait_for_timeout(200);ok('A wrong file is refused','not a FORGE backup' in T('.toast'))
+    open('/tmp/bad.json','w').write('{}');A('go:progress');A('go:settings');A('sheet:restore');g.set_input_files('#bk','/tmp/bad.json');g.wait_for_timeout(200);ok('A wrong file is refused','not a Forge backup' in T('.toast'))
     # sample data stays apart
     J('FORGE.A.close()');A('demo:on');g.wait_for_timeout(700);ok('Sample data is separate',J('FORGE.D.sessions.length')>20 and 'Sample data' in T('.sc'));A('demo:off');g.wait_for_timeout(500);ok('Leaving it returns your data',J('JSON.stringify(FORGE.D.sessions.map(s=>({...s,u:0})))')==before)
     # hold, plates, weight, test, measure, photo

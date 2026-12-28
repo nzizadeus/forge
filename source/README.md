@@ -1,4 +1,4 @@
-# FORGE, version 7
+# Forge, version 7
 
 A personal fitness app. Plain HTML, CSS and JavaScript, no frameworks, no paid services.
 

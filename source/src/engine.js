@@ -184,7 +184,8 @@ const doneOn = (D, date) => D.sessions.filter(s => s.date === date);
 /* Planned gym-style days so far against days trained. Reported days count as trained and are shown as reported. */
 const consistency = (D, from, to) => {
   let plan = 0, hit = 0; const rec = id => { const r = D.routines.find(x => x.id === id); return !r || r.items.every(i => i.opt); };
-  for (let d = from; d <= to; d = addDays(d, 1)) { const id = planFor(D, d), did = doneOn(D, d).length || D.reported.some(r => r.date === d); if (id && !rec(id)) { if (d < to || did) plan++; if (did) hit++; } }
+  const on = new Set([...D.sessions, ...D.reported].map(s => s.date));
+  for (let d = from; d <= to; d = addDays(d, 1)) { const id = planFor(D, d), did = on.has(d); if (id && !rec(id)) { if (d < to || did) plan++; if (did) hit++; } }
   return { plan, hit };
 };
 const weekAvg = (list, date) => { const a = list.filter(w => { const d = daysBetween(w.date, date); return d >= 0 && d < 7; }); return a.length ? sum(a.map(w => w.kg)) / a.length : null; };
@@ -211,7 +212,7 @@ const buildSession = (D, rt, date, now, o = {}) => ({ id:uid('s'), rid:rt.id || 
 const MIGRATE = { 1: d => ({ ...freshState(), ...d, schema:2, del:d.del || {}, tests:d.tests || [], reported:d.reported || [] }),
   /* 3: coaching. Only adds; nothing already saved is changed. */
   2: d => { const o = { ...freshState(), ...d, schema:3, coach:coachDefaults(), milestones:[], reports:[], breaks:[], weekLog:[] }; o.milestones = msSeed(o); return o; } };
-const migrate = d => { let g = 0; while ((d.schema || 1) < SCHEMA && g++ < 20) d = MIGRATE[d.schema || 1](d); if (d.schema > SCHEMA) throw new Error('This backup was made by a newer version of FORGE.'); return { ...freshState(), ...d }; };
+const migrate = d => { let g = 0; while ((d.schema || 1) < SCHEMA && g++ < 20) d = MIGRATE[d.schema || 1](d); if (d.schema > SCHEMA) throw new Error('This backup was made by a newer version of Forge.'); return { ...freshState(), ...d }; };
 const LISTS = ['routines','programs','custom','weights','measures','tests','reported','baselines','sessions','milestones','reports','breaks'];
 /* Joins two copies without losing anything: newest edit of each item wins, deletions are remembered. */
 const merge = (a, b) => {
@@ -222,12 +223,12 @@ const merge = (a, b) => {
   if (out.active && out.sessions.some(s => s.id === out.active.id) && !out.active.edit) out.active = null;
   return clone(out);
 };
-/* Accepts a FORGE backup, or the old app's training-backup file */
+/* Accepts a Forge backup, or the old app's training-backup file */
 const readBackup = txt => {
   let d; try { d = JSON.parse(txt); } catch (e) { throw new Error('That file is not a readable backup.'); }
   if (d && d.app === 'forge' && d.data) { const x = migrate(d.data); if (!Array.isArray(x.sessions)) throw new Error('That backup is incomplete.'); return { kind:'forge', data:x, photos:d.photos || [] }; }
   if (d && Array.isArray(d.sessions) && d.sessions.length && d.sessions.every(s => s.date && !s.t0)) return { kind:'old', data:fromOld(d) };
-  throw new Error('That file is not a FORGE backup.');
+  throw new Error('That file is not a Forge backup.');
 };
 const fromOld = d => {
   const out = freshState(); out.routines = []; out.u = 0; const map = {}; const find = n => { const k = String(n).trim(), hit = Object.values(EX).find(x => x.name.toLowerCase() === k.toLowerCase()); if (hit) return hit.id; if (!map[k]) { map[k] = 'c-' + k.toLowerCase().replace(/[^a-z0-9]+/g, '-'); out.custom.push({ id:map[k], u:1, name:k, mode:'load', conv:'stack', kind:'iso', grp:'Imported', eq:'', lo:8, hi:12 }); } return map[k]; };

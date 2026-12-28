@@ -191,7 +191,7 @@ const NOTES = {
     [f => f.pr, 'A new best today.', 'Your best {pr} so far.', 'Your best {pr} yet.', 'Your strongest {pr} yet.'],
     [f => f.met, 'Target reached today.', 'You reached today\'s target.', 'Today\'s target: reached.', 'Target hit. Recover well.'],
   ],
-  report: [[() => true, 'Your week is ready.', 'Your week in FORGE is ready.', 'Your week in FORGE is ready.', 'Your week in FORGE. Read it.']],
+  report: [[() => true, 'Your week is ready.', 'Your week in Forge is ready.', 'Your week in Forge is ready.', 'Your week in Forge. Read it.']],
 };
 /* Messages for the next days, at most `max` a day, outside quiet hours, never on rest days. */
 const PRIORITY = ['morning', 'missed', 'report', 'wins', 'lapse', 'evening'];
@@ -209,7 +209,7 @@ const notePlan = (D, now, days = 10) => {
     if (i === 0) { const s = D.sessions.filter(q => q.date === d && !q.solo).pop(), a = s && factsAfter(D, s); if (a && (a.closed || a.pr || a.met)) L.push(['wins', '#today', { ...f, ...a, goal }]); }
     if (noon(d).getDay() === 0 && D.coach.show.report) L.push(['report', '#report']);
     const T = { ...N.times, lapse:N.times.morning }, S = L.filter(q => N.cats[q[0]] && (q[0] === 'report' || !inQuiet(T[q[0]], N.quiet))).sort((a, b) => PRIORITY.indexOf(a[0]) - PRIORITY.indexOf(b[0])).slice(0, N.max);
-    for (const [kind, url, g] of S) { const at = atZone(d, T[kind], tz); if (at <= now) continue; out.push({ id:kind + '-' + d, kind, date:d, at, title:'FORGE', body:text(kind, g || f, seed), url, ttl:{ morning:3600, missed:7200, lapse:7200, evening:5400, report:43200, wins:21600 }[kind] }); }
+    for (const [kind, url, g] of S) { const at = atZone(d, T[kind], tz); if (at <= now) continue; out.push({ id:kind + '-' + d, kind, date:d, at, title:'Forge', body:text(kind, g || f, seed), url, ttl:{ morning:3600, missed:7200, lapse:7200, evening:5400, report:43200, wins:21600 }[kind] }); }
   }
   return out.sort((a, b) => a.at - b.at);
 };
