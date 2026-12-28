@@ -1,0 +1,6 @@
+src/personal.js
+out/
+dist/
+*.json
+__pycache__/
+.DS_Store
