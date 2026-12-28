@@ -15,6 +15,6 @@ os.makedirs('out',exist_ok=True);p='out/forge-sample.html' if sam else 'out/forg
 
 if '--app' in sys.argv:
     import shutil,hashlib
-    shutil.rmtree('dist',ignore_errors=True);shutil.copytree('pwa','dist');os.remove('dist/icon-1024.png')
-    h=out.replace('<style>','<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="FORGE"><meta name="robots" content="noindex">\n<style>',1).replace('<title>FORGE prototype</title>','<title>FORGE</title>').replace('</body>',"<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js')</script></body>")
+    shutil.rmtree('dist',ignore_errors=True);shutil.copytree('pwa','dist');os.remove('dist/icon-1024.png');os.remove('dist/register.js')
+    h=out.replace('<style>','<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="FORGE"><meta name="robots" content="noindex">\n<style>',1).replace('<title>FORGE prototype</title>','<title>FORGE</title>').replace('</body>','<script>\n'+open('pwa/register.js').read()+'</script></body>')
     open('dist/index.html','w',encoding='utf-8').write(h);w=open('dist/sw.js').read().replace('__BUILD__',hashlib.sha1(h.encode()).hexdigest()[:10]);open('dist/sw.js','w').write(w);print('dist/')
