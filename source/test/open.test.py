@@ -23,4 +23,8 @@ with sync_playwright() as p:
     r=run("FORGE.A.go('progress')",1);ok('One minute away: same page',r[:2]==['progress',False],r)
     r=run("FORGE.A.go('progress')",15);ok('Fifteen minutes away: opening, then Today',r==['today',True,None,True],r)
     r=run("FORGE.A.begin('push')",15);ok('Fifteen minutes away in a workout: stays',r[:2]==['active',False],r)
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path='/usr/bin/google-chrome');c=b.new_context(viewport=dict(width=414,height=896));g=c.new_page();U='file://'+os.path.abspath('out/forge-sample.html');g.goto(U);g.wait_for_function('window.FORGE&&FORGE.ready');g.evaluate('FORGE.A.start()');g.wait_for_timeout(200)
+    c.add_init_script("window.__p=[];const f=()=>{const a=document.getElementById('app');if(a&&a.firstChild){const r=a.getBoundingClientRect(),s=document.querySelector('.bar'),q=s&&s.getBoundingClientRect(),z=document.querySelector('.spl');__p.push([Math.round(r.top),Math.round(r.height),q?Math.round(q.top):-1,z?(z.classList.contains('bye')?'fading':'opening'):'open'])}requestAnimationFrame(f)};requestAnimationFrame(f)");g.goto('about:blank');g.goto(U);g.wait_for_timeout(4500);q=g.evaluate('__p');ks={x[3] for x in q};pos={tuple(x[:3]) for x in q}
+    ok('Nothing moves while the app opens',len(pos)==1 and ks=={'opening','fading','open'},[pos,ks])
 print(len(bad),'failed',bad);sys.exit(bool(bad))

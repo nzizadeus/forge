@@ -3,7 +3,7 @@ const keyLine = (e, s) => { if (s.kind !== 'work') return null; const st = style
 const h2 = (t, s = '') => `<h2 class="t2">${t}</h2>${s ? `<p class="mu sm" style="margin:4px 0 0">${s}</p>` : ''}`;
 const two = (a, b) => `<div style="display:flex;gap:10px;margin-top:16px">${a}${b}</div>`;
 const pick1 = (a, l, on, sub = '') => `<button class="li" data-a="${a}"><span>${l}${sub ? `<br><span class="mu sm">${sub}</span>` : ''}</span>${on ? svg(I.ck, 22, 2.4) : ''}</button>`;
-const field = (l, id, v, o = '') => `<label class="fld"><span class="mu">${l}</span><input id="${id}" value="${esc(v == null ? '' : v)}" autocomplete="off" ${o}></label>`;
+const field = (l, id, v, o = '') => `<label class="fld"><span class="mu">${l}</span><input id="${id}" value="${esc(v == null ? '' : v)}" autocomplete="off" ${/placeholder|type="date"/.test(o) ? '' : 'placeholder="Add"'} ${o}></label>`;
 const numf = (l, id, v, u = '') => field(l + (u ? `, ${u}` : ''), id, v == null || v === 0 ? '' : v, 'inputmode="decimal" placeholder="–"');
 const sure = (t, s, a, l) => `${h2(t, s)}${two('<button class="sec" data-a="close">Cancel</button>', `<button class="pri" data-a="${a}">${l}</button>`)}`;
 const SH = {
