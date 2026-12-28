@@ -56,7 +56,7 @@ position:relative;width:414px;height:896px;background:var(--bg);color:var(--tx);
 @media (prefers-reduced-motion:reduce){.spl{display:none!important}.lock .a{display:none}.ph *{animation:none!important;transition:none!important}}
 html,body{height:100%}body{margin:0;display:flex;align-items:center;justify-content:center;background:#DCDCE0}
 @media(min-width:500px){.ph{border-radius:52px;box-shadow:0 30px 80px rgba(0,0,0,.18);zoom:min(1,calc((100vh - 40px)/896px))}}
-@media(max-width:499px){.ph{width:100%;height:100dvh;--pt:max(14px,env(safe-area-inset-top))}}
+@media(max-width:499px){.ph{width:100%;height:100dvh;--pt:calc(env(safe-area-inset-top) + 14px)}}
 /* Revision 06 additions */
 .app{background:linear-gradient(#3A3A3E,#0B0B0C)}.r{text-align:right}.ro{display:flex;align-items:center;gap:8px;flex:none;max-width:64%;text-align:right}.un{font-size:24px!important;letter-spacing:-.02em;margin-left:6px;color:var(--gh);font-weight:700}
 .row{padding:9px 0}.nmb{display:block;width:100%;line-height:1.36}.rr{flex:none;text-align:right;align-self:flex-start;padding-top:1px}
@@ -107,3 +107,6 @@ p.demo{line-height:44px;margin:0}
 .ph input:focus-visible,.ph textarea:focus-visible,.ph select:focus-visible{outline:none}.ph input,.ph textarea{caret-color:#F2560F}.ph ::placeholder{color:var(--gh);opacity:1;font-weight:500}
 /* The opening rises out of the black launch screen */
 .spl{background:#000}.spl canvas{animation:rise .45s ease-out both}@keyframes rise{from{opacity:0}}
+/* Trained days in one warm tint */
+.ph{--we:#FDE9DF;--wt:#B4470A;--wl:#F2600C}.ph.dark{--we:#471D05;--wt:#FF9256;--wl:#F2600C}
+.wk7 .done i,.cal .t i{background:var(--we);color:var(--wt);font-weight:700}.wk7 .next i:after{content:"";width:7px;height:7px;border-radius:4px;background:var(--wl);opacity:.75}.wk7 .now.next i{box-shadow:inset 0 0 0 1.5px var(--wl)}.cal .now.t i{color:var(--wt);box-shadow:inset 0 0 0 1.5px var(--wl)}.wk7 .now.done i{box-shadow:inset 0 0 0 1.5px var(--wl)}
