@@ -62,14 +62,14 @@ with sync_playwright() as p:
     i=J("FORGE.D.active.ex.findIndex(e=>e.ex==='bike')");A(f'sheet:cardioset:{i}');ok('Bike shows bike inputs only',g.locator('#c-res').count()==1 and g.locator('#c-incline').count()==0);g.fill('#c-res','6');g.fill('#c-min','25');A(f'savecs:{i}:1');ok('Stationary bike logged',J(f'FORGE.D.active.ex[{i}].cardio')=={'min':25,'ok':1,'res':6})
     A('finish');ok('Unfinished workout asks',has('finish!'));A('finish!');print('    ',T('.ft'))
     ok('Summary is calculated',J('FORGE.D.sessions.length')==1 and 'Cardio' in T('.ft'));ok('No invented records','record' not in T('.ft'))
-    A('go:today');A('go:progress');A('go:history');ok('History keeps it','Pull' in T('.sc') and 'Reported' in T('.sc'));print('    ',T('.sc')[:200])
+    A('done');ok('Streak screen follows the first workout of the day',J('FORGE.S.v')=='lit');A('go:today');A('go:progress');A('go:history');ok('History keeps it','Pull' in T('.sc') and 'Reported' in T('.sc'));print('    ',T('.sc')[:200])
     # progression through the app
     def push(sets,day,eff='good'):
         shift(day);J('FORGE.S.v="today";FORGE.render()');J('FORGE.A.begin("push")');k=J("FORGE.D.active.ex.findIndex(e=>e.ex==='incline-db')")
         J(f"FORGE.D.active.ex=[FORGE.D.active.ex[{k}]]");J("FORGE.render()");w=J('FORGE.D.active.ex[0].sets.map(s=>s.w)')
         for j,r in enumerate(sets):
             A(f'key:0:{j}:r');[A('d:'+c) for c in str(r)];A('close');A(f'log:0:{j}')
-        A(f'eff:0:{eff}');s=J("FORGE.S.toast=null");A('finish');A('go:today');return w
+        A(f'eff:0:{eff}');s=J("FORGE.S.toast=null");A('finish');J("FORGE.A.go('today')");return w
     w=push([10,8],7);ok('Reported 17.5 kg is prefilled',w==[17.5,17.5],w)
     shift(14);J('FORGE.S.v="today";FORGE.render()');ok('Then: aim for 10, 9','Aim for 10, 9' in T('.sc'));push([12,12],14)
     shift(21);J('FORGE.S.v="today";FORGE.render()');ok('Then: try 20 kg','Try 20 kg' in T('.sc'));ok('Not applied without a yes',J("!FORGE.D.accepted['incline-db']"))

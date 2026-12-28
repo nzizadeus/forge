@@ -31,11 +31,12 @@ const streaks = (D, today) => {
   let run = 0, best = 0; for (const w of weeks) { if (w.state === 'done') best = Math.max(best, ++run); else if (w.state === 'short') run = 0; } return { now:run, best, weeks };
 };
 const rolling = (D, today, days = 30) => { const f = firstDay(D); if (!f) return { plan:0, hit:0, pct:null }; const a = f > addDays(today, 1 - days) ? f : addDays(today, 1 - days); let plan = 0; const got = trainDays(D, a, today), on = new Set(got.map(g => g.date)); for (let d = a; d <= today; d = addDays(d, 1)) if (primary(D, planFor(D, d)) && !inBreak(D, d) && (d < today || on.has(d))) plan++; const hit = Math.min(plan, got.length); return { plan, hit, pct:plan ? Math.round(hit / plan * 100) : null }; };
-/* Workouts in a row. Training adds one. Rest days, moves and planned breaks hold it. A planned day that passes without training ends it. */
+/* Days in a row on plan. Training and planned rest each add a day. A moved, skipped or break day holds the count without adding. A planned day that passes without training ends it. */
 const trainedOn = D => new Set([...D.sessions.filter(s => !s.solo && s.ex.length).map(s => s.date), ...D.reported.map(r => r.date)]);
 const streak = (D, today) => {
-  const on = trainedOn(D), f = firstDay(D), out = { now:0, best:0, today:on.has(today), week:[] }, plan = d => primary(D, planFor(D, d)) && !inBreak(D, d);
-  if (f) for (let d = f; d <= today; d = addDays(d, 1)) { if (on.has(d)) out.best = Math.max(out.best, ++out.now); else if (d < today && plan(d)) out.now = 0; }
+  const on = trainedOn(D), f = firstDay(D), out = { now:0, best:0, workouts:0, since:null, today:on.has(today), week:[] }, plan = d => primary(D, planFor(D, d)) && !inBreak(D, d);
+  const held = d => inBreak(D, d) || (Object.prototype.hasOwnProperty.call(D.moves, d) && !D.moves[d] && primary(D, weekAt(D, d)[noon(d).getDay()]));
+  if (f) for (let d = f; d <= today; d = addDays(d, 1)) { if (on.has(d)) { if (!out.now) out.since = d; out.now++; out.workouts++; } else if (plan(d)) { if (d < today) { out.now = out.workouts = 0; out.since = null; } } else if (out.now && !held(d)) out.now++; out.best = Math.max(out.best, out.now); }
   const mon = mondayOf(today); for (let i = 0; i < 7; i++) { const d = addDays(mon, i); out.week.push({ d, now:d === today, st:on.has(d) ? 'done' : !plan(d) ? 'rest' : d < today ? (f && d > f ? 'miss' : 'rest') : 'next' }); }
   return out;
 };
