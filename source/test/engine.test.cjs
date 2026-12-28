@@ -1,4 +1,4 @@
-const fs=require('fs'),p=__dirname+'/../src/';const src=['data.js','engine.js','../test/sample-profile.js','demo.js'].map(f=>fs.readFileSync(p+f,'utf8')).join('\n');
+const fs=require('fs'),p=__dirname+'/../src/';const src=['data.js','engine.js','coach.js','../test/sample-profile.js','demo.js'].map(f=>fs.readFileSync(p+f,'utf8')).join('\n');
 const M={exports:{}};new Function('module',src+';Object.assign(module.exports,{freshState,PERSONAL,DEMO,EX,TEMPLATES})')(M);const E=M.exports;const assert=require('assert');
 let n=0;const t=(name,f)=>{try{f();n++;console.log('ok   '+name)}catch(e){console.log('FAIL '+name+'\n     '+e.message);process.exitCode=1}};
 const mk=()=>E.PERSONAL(E.freshState());let day='2027-01-04';

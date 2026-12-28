@@ -1,0 +1,31 @@
+/* Phone side of notifications: permission, subscription, encryption, upload.
+   Messages are encrypted here (RFC 8291), so the sending service only holds unreadable text and a time. */
+const Push = (() => {
+  const te = new TextEncoder(), b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), un64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+  const cat = (...a) => { const o = new Uint8Array(a.reduce((n, x) => n + x.length, 0)); let i = 0; for (const x of a) { o.set(x, i); i += x.length; } return o; };
+  const hkdf = async (salt, ikm, info, n) => new Uint8Array(await crypto.subtle.deriveBits({ name:'HKDF', hash:'SHA-256', salt, info }, await crypto.subtle.importKey('raw', ikm, 'HKDF', false, ['deriveBits']), n * 8));
+  const seal = async (keys, obj) => { const ua = un64(keys.p256dh), auth = un64(keys.auth), salt = crypto.getRandomValues(new Uint8Array(16)), me = await crypto.subtle.generateKey({ name:'ECDH', namedCurve:'P-256' }, true, ['deriveBits']), pub = new Uint8Array(await crypto.subtle.exportKey('raw', me.publicKey)), dh = new Uint8Array(await crypto.subtle.deriveBits({ name:'ECDH', public:await crypto.subtle.importKey('raw', ua, { name:'ECDH', namedCurve:'P-256' }, false, []) }, me.privateKey, 256));
+    const ikm = await hkdf(auth, dh, cat(te.encode('WebPush: info\0'), ua, pub), 32), cek = await hkdf(salt, ikm, te.encode('Content-Encoding: aes128gcm\0'), 16), iv = await hkdf(salt, ikm, te.encode('Content-Encoding: nonce\0'), 12);
+    /* Padded to one size, so not even the length of a message is visible */
+    const t = te.encode(JSON.stringify(obj)), pad = new Uint8Array(Math.max(1, 700 - t.length)); pad[0] = 2; const ct = new Uint8Array(await crypto.subtle.encrypt({ name:'AES-GCM', iv }, await crypto.subtle.importKey('raw', cek, 'AES-GCM', false, ['encrypt']), cat(t, pad))); return b64(cat(salt, new Uint8Array([0, 0, 16, 0, 65]), pub, ct)); };
+  const rnd = n => b64(crypto.getRandomValues(new Uint8Array(n)));
+  const KEY = 'forge-push', read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }, write = o => { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) {} };
+  const standalone = () => !!navigator.standalone || matchMedia('(display-mode: standalone)').matches, ios = /iPhone|iPad/.test(navigator.userAgent);
+  const p = { info:null, err:'', onchange:() => {} };
+  /* What this phone can do right now, in plain words */
+  p.status = () => { if (!('Notification' in window) || !('serviceWorker' in navigator)) return ios && !standalone() ? 'install' : 'unsupported'; if (Notification.permission === 'denied') return 'denied'; if (Notification.permission !== 'granted') return 'ask'; return read().sub ? (p.info && p.info.gone ? 'gone' : 'on') : 'local'; };
+  p.reg = () => Promise.race([navigator.serviceWorker.ready, new Promise((_, n) => setTimeout(() => n(new Error('The app is still installing. Try again in a moment.')), 5000))]);
+  const call = async (url, path, body) => { let r; try { r = await fetch(url.replace(/\/+$/, '') + path, { method:'POST', headers:{ 'content-type':'application/json' }, body:JSON.stringify(body) }); } catch (e) { throw new Error('The reminder service could not be reached.'); } const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'The reminder service refused the request.'); return j; };
+  p.ask = async () => { const r = await Notification.requestPermission(); p.onchange(); return r; };
+  p.local = async (body, tag = 'forge-test') => { const r = await p.reg(); await r.showNotification('FORGE', { body, tag, icon:'icon-192.png', data:{ url:'#today' } }); };
+  p.connect = async (url, code) => { url = url.trim(); if (!/^https:\/\//.test(url)) url = 'https://' + url; const k = await call(url, '/key', { code }); const reg = await p.reg(); let s = await reg.pushManager.getSubscription(); const st = read(); if (s && st.key !== k.key) { await s.unsubscribe(); s = null; } if (!s) s = await reg.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey:un64(k.key) }); write({ url, code, key:k.key, id:st.id || rnd(18), secret:st.secret || rnd(32), sub:s.toJSON() }); return true; };
+  const auth = s => ({ id:s.id, secret:s.secret, code:s.code }), hide = async (s, id) => b64(await crypto.subtle.digest('SHA-256', te.encode(s.secret + id))).slice(0, 26);
+  let last = '';
+  /* Replaces the queue with today's plan. Same reminder, same id, so it can never arrive twice. */
+  p.sync = async plan => { const s = read(); if (!s.sub || Notification.permission !== 'granted') return false; const reg = await p.reg(), now = await reg.pushManager.getSubscription(); if (!now) { write({ ...s, sub:null }); throw new Error('This phone was disconnected. Connect it again.'); } const sub = now.toJSON(); if (sub.endpoint !== s.sub.endpoint) { s.sub = sub; write(s); last = ''; }
+    const sig = JSON.stringify(plan.map(j => [j.id, j.at, j.body])); if (sig === last && p.info && Date.now() - p.at < 36e5) return true; const jobs = []; for (const j of plan.slice(0, 40)) jobs.push({ id:await hide(s, j.id), at:j.at, ttl:j.ttl, body:await seal(sub.keys, { kind:j.kind, date:j.date, title:j.title, body:j.body, url:j.url, tag:j.id }) }); p.info = await call(s.url, '/sync', { ...auth(s), endpoint:sub.endpoint, jobs }); p.at = Date.now(); last = sig; p.err = ''; p.onchange(); return true; };
+  p.test = async (delay, body) => { const s = read(); if (!s.sub) throw new Error('Connect the reminder service first.'); return call(s.url, '/test', { ...auth(s), delay, body:await seal(s.sub.keys, { kind:'test', title:'FORGE', body, url:'#today', tag:'test' + Date.now() }) }); };
+  p.state = async () => { const s = read(); if (!s.sub) return null; p.info = await call(s.url, '/state', auth(s)); p.onchange(); return p.info; };
+  p.stop = async () => { const s = read(); try { if (s.sub) await call(s.url, '/stop', auth(s)); } catch (e) {} try { const r = await p.reg(), x = await r.pushManager.getSubscription(); if (x) await x.unsubscribe(); } catch (e) {} write({ id:s.id, secret:s.secret }); p.info = null; last = ''; p.onchange(); };
+  p.connected = () => !!read().sub; p.url = () => read().url || ''; p.seal = seal; return p;
+})();

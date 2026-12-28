@@ -168,7 +168,7 @@ const summary = (D, s) => {
 };
 /* Typical length: your own last three, or an estimate from sets and rest */
 const estimate = (D, rt) => {
-  const past = D.sessions.filter(s => s.rid === rt.id && !s.partial).sort((a, b) => b.t0 - a.t0).slice(0, 3).map(sessionMinutes).sort((a, b) => a - b);
+  const past = D.sessions.filter(s => s.rid === rt.id && !s.partial && !s.short).sort((a, b) => b.t0 - a.t0).slice(0, 3).map(sessionMinutes).sort((a, b) => a - b);
   if (past.length >= 2) return { min:past[Math.floor(past.length / 2)], real:true };
   let s = 0; for (const i of rt.items) { if (i.opt) continue; s += exOf(D, i.ex).mode === 'cardio' ? i.lo * 60 + 60 : i.sets * (45 + i.rest) + 75; }
   return { min:Math.max(1, Math.round(s / 60)), real:false };
@@ -177,7 +177,9 @@ const estimate = (D, rt) => {
 /* ---------- program and schedule ---------- */
 const programDay = (p, today) => { const n = daysBetween(p.start, today) + 1; return { n, day:Math.min(p.days, Math.max(0, n)), left:Math.max(0, p.days - n), end:addDays(p.start, p.days - 1), state:n < 1 ? 'soon' : n > p.days ? 'over' : 'on' }; };
 const checkpoints = p => (p.checks || []).map(n => ({ n, date:addDays(p.start, n - 1) }));
-const planFor = (D, date) => Object.prototype.hasOwnProperty.call(D.moves, date) ? D.moves[date] : D.week[noon(date).getDay()];
+/* The weekly plan that applied on a given date, so changing the plan never rewrites the past */
+const weekAt = (D, date) => { const L = (D.weekLog || []).filter(w => w.from <= date); return L.length ? L[L.length - 1].week : D.week; };
+const planFor = (D, date) => Object.prototype.hasOwnProperty.call(D.moves, date) ? D.moves[date] : weekAt(D, date)[noon(date).getDay()];
 const doneOn = (D, date) => D.sessions.filter(s => s.date === date);
 /* Planned gym-style days so far against days trained. Reported days count as trained and are shown as reported. */
 const consistency = (D, from, to) => {
@@ -206,9 +208,11 @@ const newEntry = (D, i, o = {}) => {
 const buildSession = (D, rt, date, now, o = {}) => ({ id:uid('s'), rid:rt.id || null, name:rt.name, place:o.place || 'gym', date, t0:now, t1:null, paused:0, pausedAt:null, last:now, ex:rt.items.map(i => newEntry(D, i, { ...o, today:date })) });
 
 /* ---------- merging, importing, migrating ---------- */
-const MIGRATE = { 1: d => ({ ...freshState(), ...d, schema:2, del:d.del || {}, tests:d.tests || [], reported:d.reported || [] }) };
+const MIGRATE = { 1: d => ({ ...freshState(), ...d, schema:2, del:d.del || {}, tests:d.tests || [], reported:d.reported || [] }),
+  /* 3: coaching. Only adds; nothing already saved is changed. */
+  2: d => { const o = { ...freshState(), ...d, schema:3, coach:coachDefaults(), milestones:[], reports:[], breaks:[], weekLog:[] }; o.milestones = msSeed(o); return o; } };
 const migrate = d => { let g = 0; while ((d.schema || 1) < SCHEMA && g++ < 20) d = MIGRATE[d.schema || 1](d); if (d.schema > SCHEMA) throw new Error('This backup was made by a newer version of FORGE.'); return { ...freshState(), ...d }; };
-const LISTS = ['routines','programs','custom','weights','measures','tests','reported','baselines','sessions'];
+const LISTS = ['routines','programs','custom','weights','measures','tests','reported','baselines','sessions','milestones','reports','breaks'];
 /* Joins two copies without losing anything: newest edit of each item wins, deletions are remembered. */
 const merge = (a, b) => {
   a = migrate(a); b = migrate(b); const [nw, od] = (b.u || 0) > (a.u || 0) ? [b, a] : [a, b], out = clone(nw); out.del = { ...od.del };

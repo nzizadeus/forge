@@ -1,0 +1,4 @@
+{ "name": "forge-reminders", "private": true, "version": "1.0.0", "type": "module",
+  "scripts": { "deploy": "wrangler deploy", "dev": "wrangler dev" },
+  "devDependencies": { "wrangler": "^4.0.0" },
+  "cloudflare": { "bindings": { "FORGE_CODE": { "description": "Choose any code of 8 or more characters. You type it once in FORGE, under Notifications." } } } }

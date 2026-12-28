@@ -15,9 +15,9 @@ const Store = (() => {
     let a = await kvGet('state'), b = null; try { b = localStorage.getItem(LS()); lsOK = true; } catch (e) { lsOK = false; }
     const parse = x => { try { return x ? JSON.parse(x) : null; } catch (e) { return null; } };
     a = parse(a); b = parse(b); let raw = a && b ? ((b.u || 0) > (a.u || 0) ? b : a) : a || b; const isNew = !raw;
-    if (raw && (raw.schema || 1) < SCHEMA) await kvPut('before-update-' + (raw.schema || 1), JSON.stringify(raw));
+    if (raw && (raw.schema || 1) < SCHEMA) { await kvPut('before-update-' + (raw.schema || 1), JSON.stringify(raw)); await kvPut('snap-before-7', JSON.stringify(raw)); const k = parse(await kvGet('snaps')) || []; if (!k.includes('before-7')) { k.unshift('before-7'); await kvPut('snaps', JSON.stringify(k)); } }
     D = raw ? migrate(raw) : seed();
-    if (raw) { const day = iso(new Date()), keys = parse(await kvGet('snaps')) || []; if (!keys.includes(day)) { await kvPut('snap-' + day, JSON.stringify(D)); keys.push(day); while (keys.length > 7) { const k = keys.shift(); try { tx('kv', 'readwrite').delete('snap-' + k); } catch (e) {} } await kvPut('snaps', JSON.stringify(keys)); } }
+    if (raw) { const day = iso(new Date()), keys = parse(await kvGet('snaps')) || []; if (!keys.includes(day)) { await kvPut('snap-' + day, JSON.stringify(D)); keys.push(day); while (keys.filter(k => k !== 'before-7').length > 7) { const k = keys.splice(keys.findIndex(q => q !== 'before-7'), 1)[0]; try { tx('kv', 'readwrite').delete('snap-' + k); } catch (e) {} } await kvPut('snaps', JSON.stringify(keys)); } }
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) {}
     return { D, isNew, ok:!!idb || lsOK };
   };

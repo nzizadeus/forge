@@ -20,6 +20,7 @@ const EX_ROWS = [
   ['pullup','Pull-ups','body','','cali','Back','pull-up bar',2,3],
   ['chinup','Chin-ups','body','','cali','Back','pull-up bar',3,6],
   ['explosive','Explosive pull-ups','body','','cali','Back','pull-up bar',2,4],
+  ['muscleup','Muscle-up','body','','cali','Back','pull-up bar',1,2],
   ['scap','Scapular pull-ups','body','','cali','Back','pull-up bar',5,8],
   ['hang','Dead hangs','hold','','cali','Back','pull-up bar',20,30],
   ['pulldown','Lat pulldown','load','stack','compound','Back','lat pulldown',8,12],
@@ -77,7 +78,7 @@ const TEMPLATES = {
 };
 const GYM_EQ = ['barbell','dumbbells','cable','lat pulldown','leg press','leg curl','dip station','pull-up bar','treadmill','stationary bike','elliptical','jump rope','floor'];
 const HOME_EQ = ['pull-up bar','dumbbells','jump rope','floor','outdoors'];
-const SCHEMA = 2;
+const SCHEMA = 3;
 /* A fresh, empty app. u:0 means "never edited", so any saved copy wins over it. */
 const freshState = () => ({
   schema: SCHEMA, u: 0, del: {}, profile: { name:'', units:'cm' },
@@ -87,5 +88,5 @@ const freshState = () => ({
   routines: Object.entries(TEMPLATES).map(([id, t]) => ({ id, u:0, ...JSON.parse(JSON.stringify(t)) })),
   week: { 1:null, 2:null, 3:null, 4:null, 5:null, 6:null, 0:null }, moves: {},
   programs: [], custom: [], prefs: {}, accepted: {}, reported: [], baselines: [], tests: [],
-  weights: [], measures: [], sessions: [], active: null, lastExport: null,
+  weights: [], measures: [], milestones: [], reports: [], breaks: [], weekLog: [], coach: coachDefaults(), sessions: [], active: null, lastExport: null,
 });
