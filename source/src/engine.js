@@ -168,7 +168,7 @@ const summary = (D, s) => {
 };
 /* Typical length: your own last three, or an estimate from sets and rest */
 const estimate = (D, rt) => {
-  const past = D.sessions.filter(s => s.rid === rt.id && !s.partial && !s.short).sort((a, b) => b.t0 - a.t0).slice(0, 3).map(sessionMinutes).sort((a, b) => a - b);
+  const past = D.sessions.filter(s => s.rid === rt.id && !s.partial && !s.short && sessionMinutes(s) >= 10).sort((a, b) => b.t0 - a.t0).slice(0, 3).map(sessionMinutes).sort((a, b) => a - b);
   if (past.length >= 2) return { min:past[Math.floor(past.length / 2)], real:true };
   let s = 0; for (const i of rt.items) { if (i.opt) continue; s += exOf(D, i.ex).mode === 'cardio' ? i.lo * 60 + 60 : i.sets * (45 + i.rest) + 75; }
   return { min:Math.max(1, Math.round(s / 60)), real:false };
