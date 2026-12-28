@@ -85,3 +85,5 @@ figure{margin:0}figure img{display:block;width:100%;height:220px;object-fit:cove
 .short .dk,.short .ft{bottom:8px}.short .toast{bottom:82px}.short .sheet{bottom:4px}.short .sc{padding-bottom:124px}
 @media(max-width:499px){.full::after{background:linear-gradient(transparent,rgba(10,6,4,.72) 62%,#0A0604)}.spl::after{content:"";position:absolute;inset:62% 0 0;background:linear-gradient(transparent,#0A0604)}}
 .ph.short{--sh:0 1px 7px rgba(0,0,0,.10)}.ph.short.dark{--sh:none}.short .sheet{box-shadow:none}
+/* iOS blurs what sits just under the clock, so start below that */
+@media(max-width:499px){.ph.short{--pt:calc(env(safe-area-inset-top) + 22px)}}
