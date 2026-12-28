@@ -31,8 +31,9 @@ const Store = (() => {
   const delPhoto = async id => { if (idb) await req(tx('photos', 'readwrite').delete(id)); };
   const snaps = async () => { try { return JSON.parse(await kvGet('snaps')) || []; } catch (e) { return []; } };
   const snap = async k => { try { return migrate(JSON.parse(await kvGet('snap-' + k))); } catch (e) { return null; } };
+  const snapNow = async () => { const day = iso(new Date()); await kvPut('snap-' + day, JSON.stringify(D)); const k = await snaps(); if (!k.includes(day)) { k.push(day); await kvPut('snaps', JSON.stringify(k)); } };
   const wipe = async () => { D = null; try { localStorage.removeItem(LS()); } catch (e) {} if (idb) { try { await req(tx('kv', 'readwrite').clear()); await req(tx('photos', 'readwrite').clear()); } catch (e) {} } };
-  const api = { load, save, replace, photos, addPhoto, delPhoto, snaps, snap, wipe, get name() { return name; }, get D() { return D; }, saved:true, onsave:null };
+  const api = { load, save, replace, photos, addPhoto, delPhoto, snaps, snap, snapNow, wipe, get name() { return name; }, get D() { return D; }, saved:true, onsave:null };
   return api;
 })();
 
