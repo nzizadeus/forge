@@ -5,14 +5,18 @@ const mondayOf = d => addDays(d, -((noon(d).getDay() + 6) % 7));
 const coachOf = D => D.coach;
 /* A strength session: real working sets, not the light home practice */
 const homeR = (D, s) => { const r = D.routines.find(q => q.id === s.rid); return r ? r.folder === 'home' : s.place === 'home'; };
-const strength = (D, s) => !s.solo && !homeR(D, s) && sum(s.ex.filter(e => !e.cardio && !e.skipped).map(e => work(e).length)) >= 3;
+/* While the week has gym days, home sessions are light extras. Once the plan is home only, they are the training and count in full. */
+const heavy = (D, id) => { const r = D.routines.find(x => x.id === id); return !!r && !r.items.every(i => i.opt || exOf(D, i.ex).mode === 'cardio'); };
+const homeMain = (D, d) => { const w = Object.values(weekAt(D, d)).filter(id => heavy(D, id)); return w.length > 0 && w.every(id => D.routines.find(x => x.id === id).folder === 'home'); };
+const setsIn = s => sum(s.ex.filter(e => !e.cardio && !e.skipped).map(e => work(e).length));
+const strength = (D, s) => !s.solo && (!homeR(D, s) || homeMain(D, s.date)) && sum(s.ex.filter(e => !e.cardio && !e.skipped).map(e => work(e).length)) >= 3;
 const practiceIn = s => s.ex.some(e => !e.skipped && !e.cardio && PRACTICE(e.ex) && work(e).length);
 const inBreak = (D, d) => D.breaks.some(b => d >= b.from && d <= b.to);
 /* Primary days are the planned strength days; Saturday practice and recovery never count against you */
-const primary = (D, id) => { const r = D.routines.find(x => x.id === id); return !!r && r.folder !== 'home' && !r.items.every(i => i.opt || exOf(D, i.ex).mode === 'cardio'); };
+const primary = (D, id, d) => { if (!heavy(D, id)) return false; return D.routines.find(x => x.id === id).folder !== 'home' || (!!d && homeMain(D, d)); };
 const between = (list, a, b) => list.filter(s => s.date >= a && s.date <= b);
 /* One day counts once, whether logged or reported */
-const trainDays = (D, a, b) => { const m = {}; between(D.sessions, a, b).filter(s => strength(D, s)).forEach(s => { const k = s.date + '|' + (s.rid || s.name); m[k] = { date:s.date, name:s.name, how:s.short ? 'short' : s.partial ? 'part' : 'full' }; }); between(D.reported, a, b).filter(r => primary(D, r.rid)).forEach(r => { const k = r.date + '|' + r.rid; if (!m[k]) m[k] = { date:r.date, name:r.name, how:'reported' }; }); return Object.values(m).sort((x, y) => x.date < y.date ? -1 : 1); };
+const trainDays = (D, a, b) => { const m = {}; between(D.sessions, a, b).filter(s => strength(D, s)).forEach(s => { const k = s.date + '|' + (s.rid || s.name); m[k] = { id:s.id, date:s.date, name:s.name, how:s.short ? 'short' : s.partial ? 'part' : 'full' }; }); between(D.reported, a, b).filter(r => primary(D, r.rid, r.date)).forEach(r => { const k = r.date + '|' + r.rid; if (!m[k]) m[k] = { date:r.date, name:r.name, how:'reported' }; }); return Object.values(m).sort((x, y) => x.date < y.date ? -1 : 1); };
 const ringsFor = (D, mon) => {
   const end = addDays(mon, 6), T = D.coach.rings, S = between(D.sessions, mon, end), tr = trainDays(D, mon, end);
   const mv = sum(S.flatMap(s => s.ex).filter(e => e.cardio && e.cardio.ok && e.ex !== 'mobility').map(e => +e.cardio.min || 0));
@@ -24,24 +28,44 @@ const ringsFor = (D, mon) => {
 /* ---------- weeks and streaks ---------- */
 const firstDay = D => [...D.sessions.map(s => s.date), ...D.reported.map(r => r.date)].sort()[0] || null;
 /* Planned breaks lower the week's goal; a whole week off is left out rather than counted as missed */
-const weekGoal = (D, mon) => { let off = 0; for (let i = 0; i < 7; i++) { const d = addDays(mon, i); if (inBreak(D, d) && primary(D, planFor(D, d))) off++; } return Math.max(0, D.coach.rings.train - off); };
+const weekGoal = (D, mon) => { let off = 0; for (let i = 0; i < 7; i++) { const d = addDays(mon, i); if (inBreak(D, d) && primary(D, planFor(D, d), d)) off++; } return Math.max(0, D.coach.rings.train - off); };
 const weekState = (D, mon, today) => { const n = trainDays(D, mon, addDays(mon, 6)).length, goal = weekGoal(D, mon), over = addDays(mon, 6) < today, f = firstDay(D); return { mon, n, goal, state: !goal ? 'break' : n >= goal ? 'done' : !over ? 'open' : f && f > mon && f <= addDays(mon, 6) ? 'start' : 'short' }; };
 const streaks = (D, today) => {
   const f = firstDay(D); if (!f) return { now:0, best:0, weeks:[] }; const weeks = []; for (let m = mondayOf(f); m <= today; m = addDays(m, 7)) weeks.push(weekState(D, m, today));
   let run = 0, best = 0; for (const w of weeks) { if (w.state === 'done') best = Math.max(best, ++run); else if (w.state === 'short') run = 0; } return { now:run, best, weeks };
 };
-const rolling = (D, today, days = 30) => { const f = firstDay(D); if (!f) return { plan:0, hit:0, pct:null }; const a = f > addDays(today, 1 - days) ? f : addDays(today, 1 - days); let plan = 0; const got = trainDays(D, a, today), on = new Set(got.map(g => g.date)); for (let d = a; d <= today; d = addDays(d, 1)) if (primary(D, planFor(D, d)) && !inBreak(D, d) && (d < today || on.has(d))) plan++; const hit = Math.min(plan, got.length); return { plan, hit, pct:plan ? Math.round(hit / plan * 100) : null }; };
+const rolling = (D, today, days = 30) => { const f = firstDay(D); if (!f) return { plan:0, hit:0, pct:null }; const a = f > addDays(today, 1 - days) ? f : addDays(today, 1 - days); let plan = 0; const got = trainDays(D, a, today), on = new Set(got.map(g => g.date)); for (let d = a; d <= today; d = addDays(d, 1)) if (primary(D, planFor(D, d), d) && !inBreak(D, d) && (d < today || on.has(d))) plan++; const hit = Math.min(plan, got.length); return { plan, hit, pct:plan ? Math.round(hit / plan * 100) : null }; };
 /* Days in a row on plan. Training and planned rest each add a day. A moved, skipped or break day holds the count without adding. A planned day that passes without training ends it. */
 const trainedOn = D => new Set([...D.sessions.filter(s => !s.solo && s.ex.length).map(s => s.date), ...D.reported.map(r => r.date)]);
 const streak = (D, today) => {
-  const on = trainedOn(D), f = firstDay(D), out = { now:0, best:0, workouts:0, since:null, today:on.has(today), week:[] }, plan = d => primary(D, planFor(D, d)) && !inBreak(D, d);
-  const held = d => inBreak(D, d) || (Object.prototype.hasOwnProperty.call(D.moves, d) && !D.moves[d] && primary(D, weekAt(D, d)[noon(d).getDay()]));
+  const on = trainedOn(D), f = firstDay(D), out = { now:0, best:0, workouts:0, since:null, today:on.has(today), week:[] }, plan = d => primary(D, planFor(D, d), d) && !inBreak(D, d);
+  const held = d => inBreak(D, d) || (Object.prototype.hasOwnProperty.call(D.moves, d) && !D.moves[d] && primary(D, weekAt(D, d)[noon(d).getDay()], d));
   if (f) for (let d = f; d <= today; d = addDays(d, 1)) { if (on.has(d)) { if (!out.now) out.since = d; out.now++; out.workouts++; } else if (plan(d)) { if (d < today) { out.now = out.workouts = 0; out.since = null; } } else if (out.now && !held(d)) out.now++; out.best = Math.max(out.best, out.now); }
   const mon = mondayOf(today); for (let i = 0; i < 7; i++) { const d = addDays(mon, i); out.week.push({ d, now:d === today, st:on.has(d) ? 'done' : !plan(d) ? 'rest' : d < today ? (f && d > f ? 'miss' : 'rest') : 'next' }); }
   return out;
 };
+/* Challenges: every workout lays a brick, and a full wall becomes a trophy.
+   With a length in days the wall is as big as the plan, and a home session can fill a missed gym day. Without one, every workout counts. */
+const wallSize = (D, p) => { if (!p.days) return Math.max(10, p.n || 50); let n = 0; for (let i = 0; i < p.days; i++) { const d = addDays(p.start, i); if (primary(D, planFor(D, d), d)) n++; } return Math.max(8, n || Math.round(p.days * 4 / 7)); };
+const wall = (D, p, today) => {
+  const end = p.done ? p.done.date : p.stop && p.status !== 'on' ? p.stop : today, n = p.n || wallSize(D, p), T = trainDays(D, p.start, end), has = new Set(T.map(t => t.id)), X = between(D.sessions, p.start, end).filter(s => !s.solo && !has.has(s.id) && setsIn(s) >= 3).map(s => ({ id:s.id, date:s.date, name:s.name, how:'extra' }));
+  /* day by day: a missed gym day opens a gap, and the next extra session closes it */
+  let gap = 0; const fill = []; if (p.days) for (let d = p.start; d <= end; d = addDays(d, 1)) { const tr = T.some(t => t.date === d), pl = daysBetween(p.start, d) < p.days && primary(D, planFor(D, d), d) && !inBreak(D, d); if (pl && !tr && d < end) gap++; else if (tr && !pl && gap) gap--; for (const x of X) if (x.date === d && gap > 0) { gap--; fill.push(x); } }
+  const list = [...T, ...(p.days ? fill : X)].sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0).slice(0, n), day = daysBetween(p.start, today) + 1;
+  return { n, list, laid:list.length, left:n - list.length, full:list.length >= n, day, soon:day < 1, late:!!p.days && day > p.days, behind:Math.min(gap, n - list.length) };
+};
+/* Between challenges Forge keeps building: an open wall of 50 that needs no setup */
+const openWall = (D, today) => { const L = D.programs.filter(p => p.start && (p.done || p.stop)).map(p => (p.done || { date:p.stop }).date).sort(), f = firstDay(D); return { id:'open', name:'Next 50', start:L.length ? addDays(L[L.length - 1], 1) : f || today, days:null, n:50, status:'on', open:1 }; };
+const activeWall = (D, today) => D.programs.find(p => p.status === 'on') || openWall(D, today);
+/* Marks a finished wall and starts whatever is queued. Returns the finished challenge */
+const wallCheck = (D, today) => {
+  D.programs.forEach(p => { if (!p.n) { p.n = wallSize(D, p); p.u = Date.now(); } });
+  let p = activeWall(D, today); const w = wall(D, p, today); if (!w.full) return null; const last = w.list[w.n - 1].date;
+  if (p.open) { p = { ...p, id:'open-' + last, open:undefined }; D.programs.push(p); } p.status = 'done'; p.done = { date:last, days:daysBetween(p.start, last) + 1 }; p.metal = D.programs.filter(q => q.done).length - 1; p.u = Date.now();
+  const q = D.programs.find(x => x.status === 'next'); if (q) { q.status = 'on'; q.start = addDays(last, 1); q.n = q.days ? wallSize(D, q) : q.n; q.u = Date.now(); } return p;
+};
 /* Planned strength days that passed without training or a move */
-const missed = (D, from, today) => { const on = new Set(trainDays(D, from, today).map(t => t.date)), o = []; for (let d = from; d < today; d = addDays(d, 1)) if (primary(D, planFor(D, d)) && !on.has(d) && !inBreak(D, d)) o.push(d); return o; };
+const missed = (D, from, today) => { const on = new Set(trainDays(D, from, today).map(t => t.date)), o = []; for (let d = from; d < today; d = addDays(d, 1)) if (primary(D, planFor(D, d), d) && !on.has(d) && !inBreak(D, d)) o.push(d); return o; };
 
 /* ---------- one target per workout ---------- */
 /* Built only from complete logged sets. Without them the target is simply to log a starting point. */
@@ -106,7 +130,7 @@ const buildReport = (D, mon) => {
   S.forEach(s => { gainsIn(D, s).forEach(g => up.add(g.ex)); recordsIn(D, s).forEach(q => { const k = pr.findIndex(z => z.ex === q.ex); if (k >= 0) pr[k] = q; else pr.push(q); }); });
   const best = ['pullup', 'dip'].map(id => { const n = bestReps(D, id, mon, end), p = bestReps(D, id, pm, pe); return n != null && p != null && n > p ? { ex:id, by:n - p } : null; }).filter(Boolean);
   const wa = avgW(D, mon, end), wp = avgW(D, pm, pe), miss = missed(D, mon, addDays(end, 1)), goals = S.filter(s => s.goal && s.goal.kind !== 'start'), lost = goals.filter(s => !goalMet(D, s, s.goal)).map(s => s.goal.ex).filter(Boolean);
-  const r = { id:'rep-' + mon, u:0, mon, train:tr.length, goal:R[0].goal, short:tr.filter(t => t.how === 'short').length, reported:tr.filter(t => t.how === 'reported').length, planned:sum([0, 1, 2, 3, 4, 5, 6].map(i => +primary(D, planFor(D, addDays(mon, i))))), move:R[1].v, moveT:R[1].t, prac:R[2].v, pracT:R[2].t, up:[...up], best, pr:pr.map(q => ({ ex:q.ex, w:q.w, r:q.r, type:q.type })), wavg:wa == null ? null : +wa.toFixed(1), wdiff:wa != null && wp != null ? +(wa - wp).toFixed(1) : null, miss:miss.length, goals:goals.length, hit:goals.length - lost.length, lost:[...new Set(lost)] };
+  const r = { id:'rep-' + mon, u:0, mon, train:tr.length, goal:R[0].goal, short:tr.filter(t => t.how === 'short').length, reported:tr.filter(t => t.how === 'reported').length, planned:sum([0, 1, 2, 3, 4, 5, 6].map(i => +primary(D, planFor(D, addDays(mon, i)), addDays(mon, i)))), move:R[1].v, moveT:R[1].t, prac:R[2].v, pracT:R[2].t, up:[...up], best, pr:pr.map(q => ({ ex:q.ex, w:q.w, r:q.r, type:q.type })), wavg:wa == null ? null : +wa.toFixed(1), wdiff:wa != null && wp != null ? +(wa - wp).toFixed(1) : null, miss:miss.length, goals:goals.length, hit:goals.length - lost.length, lost:[...new Set(lost)] };
   const F = []; const nx = D.week[1] && D.routines.find(q => q.id === D.week[1]);
   if (r.goal && r.train < r.goal) F.push(r.miss ? `Protect your ${r.goal} sessions. If a day fails, move it the same week.` : `Finish the week at ${r.goal} sessions.`);
   const stuck = S.flatMap(s => s.ex).filter(e => !e.cardio && work(e).length).map(e => ({ e, g:suggest(D, { ex:e.ex, sets:e.plan || 2, lo:e.lo, hi:e.hi, load:e.load, machine:e.machine }, { today:addDays(end, 1) }) })).filter(q => q.g), w1 = stuck.find(q => q.g.dir === 'down'), up1 = stuck.filter(q => q.g.dir === 'up' && q.g.from != null).pop();
@@ -201,10 +225,10 @@ const notePlan = (D, now, days = 10) => {
   const text = (kind, f, seed) => { const ok = NOTES[kind].filter(l => l[0](f)); used[kind] = (used[kind] == null ? seed : used[kind] + 1); const l = ok[used[kind] % ok.length]; return fill(N.private ? l[1] : l[{ gentle:2, balanced:3, direct:4 }[tone] || 4], f); };
   const trainedOn = new Set([...D.sessions.filter(s => strength(D, s)).map(s => s.date), ...D.reported.map(r => r.date)]), last = [...trainedOn].sort().pop();
   for (let i = 0; i < days; i++) {
-    const d = addDays(today, i); if (inBreak(D, d)) continue; const id = planFor(D, d), r = D.routines.find(q => q.id === id), day = primary(D, id), mon = mondayOf(d), n = trainDays(D, mon, d).length, ahead = i ? [...Array(i).keys()].filter(k => { const q = addDays(today, k); return q >= mon && primary(D, planFor(D, q)) && !trainedOn.has(q); }).length : 0, goal = weekGoal(D, mon);
+    const d = addDays(today, i); if (inBreak(D, d)) continue; const id = planFor(D, d), r = D.routines.find(q => q.id === id), day = primary(D, id, d), mon = mondayOf(d), n = trainDays(D, mon, d).length, ahead = i ? [...Array(i).keys()].filter(k => { const q = addDays(today, k); return q >= mon && primary(D, planFor(D, q), q) && !trainedOn.has(q); }).length : 0, goal = weekGoal(D, mon);
     const bh = r && r.items.some(q => q.ex === 'bench') && historyOf(D, 'bench')[0], bl = bh ? num(Math.max(...work(bh.e).map(s => +s.w || 0))) : r && r.items.some(q => q.ex === 'bench') && baselineOf(D, 'bench') && num(baselineOf(D, 'bench').w || 0), f = { name, r:r && r.name, goal, n:n + ahead, left:goal - n - ahead, bench:!!bl, bw:bl || null, pull:r && r.items.some(q => q.ex === 'pullup'), mu:D.milestones.some(m => m.ex === 'muscleup' && !m.done) }, seed = Math.abs(daysBetween('2026-01-01', d));
     const L = [], done = trainedOn.has(d) || (D.active && !D.active.edit && D.active.date === d); if (day && !done) { L.push(['morning', '#today']); L.push(['missed', '#late']); }
-    const td = addDays(d, 1), tr = D.routines.find(q => q.id === planFor(D, td)); if (primary(D, planFor(D, td)) && !inBreak(D, td) && !trainedOn.has(td)) L.push(['evening', '#today', { ...f, r:tr.name }]);
+    const td = addDays(d, 1), tr = D.routines.find(q => q.id === planFor(D, td)); if (primary(D, planFor(D, td), td) && !inBreak(D, td) && !trainedOn.has(td)) L.push(['evening', '#today', { ...f, r:tr.name }]);
     /* After missed days, one nudge on the next training day in place of the usual one */
     if (day && !done && i === 0 && last && missed(D, last, d).filter(q => q > last).length >= 2) { const k = L.findIndex(q => q[0] === 'morning'); L[k] = ['lapse', '#today']; }
     if (i === 0) { const s = D.sessions.filter(q => q.date === d && !q.solo).pop(), a = s && factsAfter(D, s); if (a && (a.closed || a.pr || a.met)) L.push(['wins', '#today', { ...f, ...a, goal }]); }
@@ -215,4 +239,4 @@ const notePlan = (D, now, days = 10) => {
   return out.sort((a, b) => a.at - b.at);
 };
 const coachDefaults = () => ({ on:true, tone:'direct', rings:{ train:4, move:110, practice:3 }, style:'blocks', show:{ streak:true, rings:true, target:true, lines:true, report:true, milestones:true, short:true }, said:{}, notify:{ on:false, url:'', cats:{ morning:true, missed:true, evening:true, lapse:true, wins:true, report:true }, times:{ morning:'05:35', missed:'06:45', evening:'21:30', report:'19:00', wins:'18:00' }, quiet:['22:00', '05:30'], max:2, private:true } });
-if (typeof module !== 'undefined') Object.assign(module.exports, { streak, ringsFor, weekState, streaks, rolling, missed, targetFor, goalText, goalMet, shortVersion, msNow, msHit, msPct, msNext, msCheck, msSeed, buildReport, saveReports, lineFor, factsBefore, factsAfter, factsProgress, notePlan, atZone, dayIn, mondayOf, coachDefaults, planFor, primary, inQuiet });
+if (typeof module !== 'undefined') Object.assign(module.exports, { streak, wall, wallSize, wallCheck, activeWall, primary, homeMain, ringsFor, weekState, streaks, rolling, missed, targetFor, goalText, goalMet, shortVersion, msNow, msHit, msPct, msNext, msCheck, msSeed, buildReport, saveReports, lineFor, factsBefore, factsAfter, factsProgress, notePlan, atZone, dayIn, mondayOf, coachDefaults, planFor, inQuiet });

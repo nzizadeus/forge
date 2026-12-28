@@ -19,7 +19,7 @@ with sync_playwright() as p:
     for _ in range(3):
         if J('FORGE.D.schema')==3 and J('!!FORGE.t'):break
         g.reload();g.wait_for_timeout(2000);wait()
-    new=J('FORGE.D');[x.update(name='Forge 80') for x in old['programs'] if x['name']=='FORGE 80'];[x.pop('u',None) for x in old['programs']+new['programs']];ok('New version took over by itself',new['schema']==3)
+    new=J('FORGE.D');[x.update(name='Forge 80') for x in old['programs'] if x['name']=='FORGE 80'];ok('Challenge gains its wall size, nothing else',[x.pop('n',None) for x in new['programs']]==[46]);[x.pop('u',None) for x in old['programs']+new['programs']];ok('New version took over by itself',new['schema']==3)
     diff=[k for k in old if k not in('u','schema','applied','profile') and new.get(k)!=old[k]];ok('Every saved part is identical: workouts, routines, weights, measurements, baselines, open workout',diff==[],[(k,old[k],new[k]) for k in diff][:1]);ok('Profile kept',all(new['profile'].get(k)==v for k,v in old['profile'].items() if v))
     m={x['id']:(x['from'],x['to']) for x in new['milestones']};ok('Milestones start from the real numbers',m=={'ms-pullup':(5,10),'ms-dip':(5,15),'ms-bench':(60,80),'ms-incline':(17.5,25),'ms-shoulder':(17.5,22.5),'ms-body':(old['weights'][0]['kg'],85),'ms-muscleup':(0,1)},m);ok('Nothing counted as reached that was not',all(not x.get('done') for x in new['milestones']))
     ok('Reminders stay off until switched on',new['coach']['notify']['on'] is False)

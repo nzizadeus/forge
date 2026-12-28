@@ -37,6 +37,13 @@ with sync_playwright() as p:
     go();g.wait_for_timeout(1400);q=g.evaluate('__b');ok('The strip behind the clock starts black and warms up with the artwork',q[0]=='rgb(0, 0, 0)' and q[-1]!='rgb(0, 0, 0)' and len(set(q))>3,[q[0],q[-1],len(set(q))])
     go();g.evaluate("document.querySelector('.spl').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}))");g.wait_for_timeout(150);ok('A swipe to leave does not cut the opening',g.locator('.spl:not(.skip)').count()==1)
     g.locator('.spl').click();g.wait_for_timeout(700);ok('A tap skips it with a fade',g.locator('.spl').count()==0)
-    # streak screen after a workout, once a day
-    J=g.evaluate;J("FORGE.D.coach.lit=null;FORGE.A.begin('push');FORGE.D.active.ex.forEach(e=>e.sets&&e.sets.forEach(q=>{if(q.w==null)q.w=20}));FORGE.A.logall()");v1=J('FORGE.S.v');g.locator('[data-a="done"]').click();v2=J('FORGE.S.v');g.locator('.lit .pri').click();v3=J('FORGE.S.v');J("FORGE.S.sid=FORGE.D.sessions.at(-1).id;FORGE.S.v='complete';FORGE.render()");g.locator('[data-a="done"]').click();ok('After a workout: summary, streak, Today; and only once a day',[v1,v2,v3,J('FORGE.S.v')]==['complete','lit','today','today'],[v1,v2,v3])
+    # the finish, its parts, and the trophy at the end
+    J=g.evaluate;J("(()=>{const p=FORGE.D.programs.find(p=>p.status==='on');p.start=new Date().toLocaleDateString('en-CA');p.days=null;p.n=10;FORGE.D.reported=[];FORGE.D.sessions=[]})()")
+    def go2(k):
+        J(f"FORGE.shift({k}*864e5);FORGE.A.begin('push');FORGE.D.active.ex.forEach(e=>e.sets&&e.sets.forEach(q=>{{if(q.w==null)q.w=20;q.r=q.r||8}}));FORGE.A.logall()");return J("[FORGE.S.v,document.querySelector('.hd').textContent,FORGE.S.won||'']")
+    r=go2(0);tx=g.locator('.lit').inner_text();ok('First workout lays brick 1, cardio is shown',r[:2]==['complete','Brick 1 of 10'] and 'Cardio' in tx and 'Exercises' in tx,[r,tx]);b=J("[document.querySelector('.ft').getBoundingClientRect().bottom,innerHeight]");ok('Everything fits on the screen',b[0]<=b[1],b)
+    for k in range(1,10):r=go2(k)
+    ok('The last brick finishes the wall',r[1]=='Brick 10 of 10' and r[2]!='',r);g.locator('[data-a="findone"]').click();ok('Then the trophy',J('FORGE.S.v')=='won' and 'You built this.' in g.locator('.lit').inner_text())
+    g.locator('[data-a="nextc"]').click();g.locator('[data-a="mkc:w:50"]').click();ok('Next challenge is one tap away',J("FORGE.D.programs.at(-1).name")=='50 workouts' and J("FORGE.D.programs.at(-1).status")=='on');t=g.locator('.sc').inner_text();ok('Trophy shelf shows the finished one','Trophies' in t and '10 workouts' in t,t)
+    g.locator('.tro button').first.click();g.wait_for_timeout(300);g.locator('canvas[data-core=wall]').click(position=dict(x=120,y=265));ok('Tapping a brick opens its workout',J('FORGE.S.v')=='session')
 print(len(bad),'failed',bad);sys.exit(bool(bad))

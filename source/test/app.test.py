@@ -24,7 +24,7 @@ with sync_playwright() as p:
     def shift(d):J(f'FORGE.shift({d}*864e5)')
     ok('First launch shows welcome',has('start'));A('start')
     ok('Day 1 is shown as reported, not logged','reported' in T('.hero') and J('FORGE.D.sessions.length')==0);print('    ',T('.sc')[:330])
-    ok('Challenge day comes from the date','Day 1 of 80' in T('.sc'))
+    ok('Challenge day comes from the date','day 1 of 80' in T('.sc'))
     A('go:progress');ok('Weight is marked provisional','provisional' in T('.sc') and '90.5' in T('.sc').replace(' | ',''));A('go:today')
     # Create and save
     A('go:library');A('sheet:new');A('newr');g.fill('#edname','Hotel');A('pickfor:ed');A('pick:pushup');A('pick:db-row');A('addpick')
@@ -62,7 +62,7 @@ with sync_playwright() as p:
     i=J("FORGE.D.active.ex.findIndex(e=>e.ex==='bike')");A(f'sheet:cardioset:{i}');ok('Bike shows bike inputs only',g.locator('#c-res').count()==1 and g.locator('#c-incline').count()==0);g.fill('#c-res','6');g.fill('#c-min','25');A(f'savecs:{i}:1');ok('Stationary bike logged',J(f'FORGE.D.active.ex[{i}].cardio')=={'min':25,'ok':1,'res':6})
     A('finish');ok('Unfinished workout asks',has('finish!'));A('finish!');print('    ',T('.ft'))
     ok('Summary is calculated',J('FORGE.D.sessions.length')==1 and 'Cardio' in T('.ft'));ok('No invented records','record' not in T('.ft'))
-    A('done');ok('Streak screen follows the first workout of the day',J('FORGE.S.v')=='lit');A('go:today');A('go:progress');A('go:history');ok('History keeps it','Pull' in T('.sc') and 'Reported' in T('.sc'));print('    ',T('.sc')[:200])
+    ok('The finish shows a brick laid','Brick' in T('.lit') and ' of ' in T('.lit'),T('.lit')[:120]);A('findone');ok('Done returns to Today',J('FORGE.S.v')=='today');A('go:progress');A('go:history');ok('History keeps it','Pull' in T('.sc') and 'Reported' in T('.sc'));print('    ',T('.sc')[:200])
     # progression through the app
     def push(sets,day,eff='good'):
         shift(day);J('FORGE.S.v="today";FORGE.render()');J('FORGE.A.begin("push")');k=J("FORGE.D.active.ex.findIndex(e=>e.ex==='incline-db')")
