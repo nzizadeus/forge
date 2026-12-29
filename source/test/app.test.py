@@ -10,12 +10,14 @@ def rpc(k,v):
     if k=='set':a,b=json.loads(v);cloud[a]=b
     if k=='del':cloud.pop(v,None)
     return ''
+# the starter plan is checked on its first day, Monday 28 December 2026, whatever today is
+MON="{const R=Date,o=new R(2026,11,28,12).getTime()-R.now();window.Date=class extends R{constructor(...a){a.length?super(...a):super(R.now()+o)}static now(){return R.now()+o}}}"
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
     def phone(w=390,h=844,cl=True,**k):
         c=b.new_context(viewport=dict(width=w,height=h),reduced_motion='reduce',**k)
         if cl:c.expose_function('__c',rpc);c.add_init_script(CL)
-        g=c.new_page();g.set_default_timeout(6000);g.on('pageerror',lambda e:(print('  ERR',e),bad.append('page error')));g.goto(U);g.wait_for_function('window.FORGE&&FORGE.ready');return g
+        c.add_init_script(MON);g=c.new_page();g.set_default_timeout(6000);g.on('pageerror',lambda e:(print('  ERR',e),bad.append('page error')));g.goto(U);g.wait_for_function('window.FORGE&&FORGE.ready');return g
     g=phone()
     A=lambda a:(J('FORGE.A.close()'),g.wait_for_timeout(20)) if a=='close' else (g.locator(f'[data-a="{a}"]').first.click(),g.wait_for_timeout(40))
     T=lambda s='#app':g.locator(s).first.inner_text().replace('\n',' | ')
