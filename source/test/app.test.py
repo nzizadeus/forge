@@ -83,10 +83,9 @@ with sync_playwright() as p:
     J(f'FORGE.A.ses("{sid}")');A('sheet:ses:'+sid);A('editses:'+sid);A('opn:1');A('key:1:0:w');A('d:5');A('d:5');A('close');A('finish');ok('Correct a finished workout',J(f'FORGE.D.sessions.find(s=>s.id=="{sid}").ex[1].sets[0].w')==55 and J('!FORGE.D.active'))
     # export, wipe, restore
     J('FORGE.A.go("settings")');A('sheet:export');A('exp:json');g.wait_for_timeout(200);f=J('window.__file');ok('Export a backup file',f[0].endswith('.json') and json.loads(f[1])['app']=='forge');A('sheet:export');A('exp:csv');g.wait_for_timeout(200);ok('Export a spreadsheet','Incline dumbbell press' in J('window.__file[1]'))
-    open('/tmp/bk.json','w').write(f[1]);J('FORGE.Cloud.now(FORGE.D)');g.wait_for_timeout(300);ok('Online copy holds every workout',len([k for k in cloud if k.startswith('s_')])==N,list(cloud))
+    open('/tmp/bk.json','w').write(f[1]);
     before=J('JSON.stringify(FORGE.D.sessions.map(s=>({...s,u:0})))')
-    # lost phone: a brand-new device, same account
-    g2=g;g=phone();g.wait_for_timeout(900);ok('New phone gets everything back from the online copy',J('JSON.stringify(FORGE.D.sessions.map(s=>({...s,u:0})))')==before and J("FORGE.D.routines.some(r=>r.name==='Hotel')"));print('    ',T('.toast') if g.locator('.toast').count() else 'no toast')
+    g2=g # the online copy has its own test: copy.test.py
     # file restore on a device with no online copy
     g=phone(cl=False);A('start');A('go:progress');A('go:settings');A('sheet:restore');g.set_input_files('#bk','/tmp/bk.json');g.wait_for_selector('[data-a="doimp:replace"]');A('doimp:replace');g.wait_for_timeout(300);ok('Restore from a file',J('JSON.stringify(FORGE.D.sessions.map(s=>({...s,u:0})))')==before)
     g.reload();g.wait_for_function('window.FORGE&&FORGE.ready');ok('Restored data survives a restart',J('JSON.stringify(FORGE.D.sessions.map(s=>({...s,u:0})))')==before)

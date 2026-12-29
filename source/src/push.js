@@ -27,5 +27,5 @@ const Push = (() => {
   p.test = async (delay, body) => { const s = read(); if (!s.sub) throw new Error('Connect the reminder service first.'); return call(s.url, '/test', { ...auth(s), delay, body:await seal(s.sub.keys, { kind:'test', title:'Forge', body, url:'#today', tag:'test' + Date.now() }) }); };
   p.state = async () => { const s = read(); if (!s.sub) return null; p.info = await call(s.url, '/state', auth(s)); p.onchange(); return p.info; };
   p.stop = async () => { const s = read(); try { if (s.sub) await call(s.url, '/stop', auth(s)); } catch (e) {} try { const r = await p.reg(), x = await r.pushManager.getSubscription(); if (x) await x.unsubscribe(); } catch (e) {} write({ id:s.id, secret:s.secret }); p.info = null; last = ''; p.onchange(); };
-  p.connected = () => !!read().sub; p.url = () => read().url || ''; p.seal = seal; return p;
+  p.connected = () => !!read().sub; p.url = () => read().url || ''; p.service = () => { const s = read(); return s.sub && s.url && s.code ? { url:s.url, code:s.code } : null; }; p.seal = seal; return p;
 })();
