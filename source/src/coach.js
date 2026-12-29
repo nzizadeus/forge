@@ -96,7 +96,7 @@ const goalMet = (D, s, g) => { if (!g || g.kind === 'start') return false; const
 
 /* ---------- short on time ---------- */
 const shortVersion = (D, rt, goal) => {
-  if (rt.lad) return { ...rt, lad:{ n:Math.min(3, rt.lad.n) } };
+  if (rt.lad) return { ...rt, lad:{ ...rt.lad, n:Math.min(3, rt.lad.n) } };
   const L = rt.items.filter(i => exOf(D, i.ex).mode !== 'cardio' && !i.opt), pick = []; const add = i => { if (i && pick.length < 3 && !pick.includes(i)) pick.push(i); };
   if (goal && goal.ex) add(L.find(i => i.ex === goal.ex)); const grp = i => exOf(D, i.ex).grp, big = i => ['compound', 'cali'].includes(exOf(D, i.ex).kind);
   L.filter(big).forEach(i => { if (!pick.some(p => grp(p) === grp(i))) add(i); }); L.filter(big).forEach(add); L.forEach(add);

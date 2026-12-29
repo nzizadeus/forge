@@ -171,7 +171,7 @@ const summary = (D, s) => {
 const estimate = (D, rt) => {
   const past = D.sessions.filter(s => s.rid === rt.id && !s.partial && !s.short && sessionMinutes(s) >= 10).sort((a, b) => b.t0 - a.t0).slice(0, 3).map(sessionMinutes).sort((a, b) => a - b);
   if (past.length >= 2) return { min:past[Math.floor(past.length / 2)], real:true };
-  if (rt.lad) { const n = rt.lad.n; let t = 0; for (const i of rt.items) t += exOf(D, i.ex).mode === 'cardio' ? i.lo * 60 * (n - 1) : sum(ladder(i.hi, n).map(r => 20 + r * 4)); return { min:Math.max(1, Math.round((t + n * 20) / 60)), real:false }; }
+  if (rt.lad) { const n = rt.lad.n; let t = 0; for (const i of rt.items) t += exOf(D, i.ex).mode === 'cardio' ? i.lo * 60 * (n - 1) : sum(ladder(i.hi, n).map(r => 20 + r * 4)); return { min:Math.max(1, Math.round((t + n * 20 + ladRest(rt.lad) * (n - 1)) / 60)), real:false }; }
   const all = rt.items.every(i => i.opt); let s = 0; for (const i of rt.items) { if (i.opt && !all) continue; s += exOf(D, i.ex).mode === 'cardio' ? i.lo * 60 + 60 : i.sets * (45 + i.rest) + 75; }
   return { min:Math.max(1, Math.round(s / 60)), real:false };
 };
@@ -211,12 +211,14 @@ const newEntry = (D, i, o = {}) => {
 /* A ladder: every round drops, from the top number down. 5 in five rounds is 5 4 3 2 1; 10 is 10 8 6 4 2.
    Cardio in a ladder is done between the rounds, so it happens one time fewer than there are rounds. */
 const ladder = (top, n) => Array.from({ length:n }, (_, k) => Math.max(1, Math.round(top * (n - k) / n)));
+/* Rest before the next round, in seconds. Two minutes unless changed. */
+const ladRest = l => l && l.rest != null ? l.rest : 120;
 const ladEntry = (D, i, n, o) => { const e = newEntry(D, { ...i, sets:n }, o); delete e.took; delete e.opt; delete e.ss;
   if (e.cardio) { e.each = i.lo; e.cardio = { min:i.lo * (n - 1), rounds:n - 1, ok:0 }; return e; }
   const h = historyOf(D, i.ex, { lad:1, style:styleOf(D, e) }).find(h => h.e.lad), w = usesKg(styleOf(D, e)) ? i.w != null ? i.w : h ? Math.max(...work(h.e).map(s => +s.w || 0)) : null : null; e.lad = 1; e.lo = 1; e.sets = ladder(i.hi, n).map(r => ({ kind:'work', w, r, ok:0 })); return e; };
 /* Every round of the last one done as planned: the next one can start a little higher */
 const ladderUp = (D, rt) => { if (!rt || !rt.lad) return null; const s = D.sessions.filter(q => q.rid === rt.id && q.lad).pop(); if (!s || s.partial || s.short) return null; const L = rt.items.filter(i => exOf(D, i.ex).mode !== 'cardio'); if (!L.length || !L.every(i => { const e = s.ex.find(q => q.ex === i.ex && q.lad), W = e ? work(e) : [], P = ladder(i.hi, rt.lad.n); return W.length >= P.length && P.every((r, k) => W[k].r >= r); })) return null; return L.map(i => ({ ex:i.ex, to:i.hi + (i.hi >= 10 ? 2 : 1) })); };
-const buildSession = (D, rt, date, now, o = {}) => ({ ...(rt.lad ? { lad:{ n:rt.lad.n } } : {}), id:uid('s'), rid:rt.id || null, name:rt.name, place:o.place || 'gym', date, t0:now, t1:null, paused:0, pausedAt:null, last:now, ex:rt.items.map(i => rt.lad ? ladEntry(D, i, rt.lad.n, { ...o, today:date }) : newEntry(D, i, { ...o, today:date })) });
+const buildSession = (D, rt, date, now, o = {}) => ({ ...(rt.lad ? { lad:{ n:rt.lad.n, rest:ladRest(rt.lad) } } : {}), id:uid('s'), rid:rt.id || null, name:rt.name, place:o.place || 'gym', date, t0:now, t1:null, paused:0, pausedAt:null, last:now, ex:rt.items.map(i => rt.lad ? ladEntry(D, i, rt.lad.n, { ...o, today:date }) : newEntry(D, i, { ...o, today:date })) });
 
 /* ---------- merging, importing, migrating ---------- */
 const MIGRATE = { 1: d => ({ ...freshState(), ...d, schema:2, del:d.del || {}, tests:d.tests || [], reported:d.reported || [] }),
