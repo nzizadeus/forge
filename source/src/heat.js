@@ -8,7 +8,21 @@ float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i)
 float fb(vec2 p){float s=0.,w=.5;for(int i=0;i<5;i++){s+=w*ns(p);p=mat2(1.6,1.2,-1.2,1.6)*p+7.3;w*=.5;}return s;}
 float sg(vec2 p,vec2 q,vec2 r,float w){vec2 u=p-q,v=r-q;return length(u-v*clamp(dot(u,v)/dot(v,v),0.,1.))-w;}
 float mn(float x,float y){float k=.045,h=max(k-abs(x-y),0.)/k;return min(x,y)-h*h*k*.25;}
-float fig(vec2 p,float k){float sw=.012*sin(ph*6.283);float x=abs(p.x-sw);vec2 q=vec2(x,p.y);
+/* the home figures: 3 jumping rope, 4 push-up from the side, 5 seated stretch */
+float home(vec2 p,float k){float o;
+ if(mv<3.5){float th=ph*12.566,u=.045*(1.-cos(th))*.9;p.y-=.02;vec2 q=vec2(abs(p.x),p.y-u);
+  o=length((q-vec2(0.,.455))/vec2(.86,1.14))-.080;o=mn(o,sg(q,vec2(0.,.29),vec2(0.,.37),.034));o=mn(o,sg(q,vec2(0.,.255),vec2(.15,.210),.048));o=mn(o,sg(q,vec2(.07,.16),vec2(.038,-.05),.084));o=mn(o,length((q-vec2(.09,.14))/vec2(1.,1.15))-.086);
+  vec2 el=vec2(.235,.02),ha=vec2(.335,-.085+.02*sin(th));o=mn(o,length(q-vec2(.190,.205))-.056);o=mn(o,sg(q,vec2(.195,.205),el,.042));o=mn(o,sg(q,el,ha,.033));
+  vec2 kn=vec2(.095,-.36),ft=vec2(.075,-.66);o=mn(o,sg(q,vec2(.075,-.11),kn,.066));o=mn(o,sg(q,kn,ft,.044));o=mn(o,sg(q,ft,vec2(.095,-.70),.034));
+  float B=cos(th)*.80,x=q.x/.44,y=(q.y+.085)/(abs(B)+.03)*sign(B);float el2=abs(length(vec2(x,y))-1.)*min(.44,abs(B)+.03)*.8;if(y<-.02)el2=1.;return min(o,el2-.011);}
+ if(mv<4.5){p=(p-vec2(0.,.50))*1.04;float y=mix(-.30,-.10,k);vec2 sh=vec2(.27,y+.02),hp=vec2(-.09,mix(-.34,-.21,k)),kn=vec2(-.33,mix(-.40,-.33,k)),ft=vec2(-.56,-.455),hn=vec2(.25,-.47),el=mix(vec2(.10,-.27),vec2(.245,-.29),k);
+  o=length((p-vec2(.445,y+.095))/vec2(1.05,1.))-.078;o=mn(o,sg(p,sh,vec2(.38,y+.06),.040));o=mn(o,sg(p,sh+vec2(-.03,0.),mix(sh,hp,.75),.088));o=mn(o,sg(p,mix(sh,hp,.6),hp,.076));o=mn(o,sg(p,hp,kn,.066));o=mn(o,sg(p,kn,ft,.044));o=mn(o,sg(p,ft,ft+vec2(.0,-.05),.028));
+  o=mn(o,sg(p,sh,el,.046));o=mn(o,sg(p,el,hn,.036));o=mn(o,sg(p,hn,hn+vec2(.06,-.012),.026));return min(o,sg(p,vec2(-.9,-.52),vec2(.9,-.52),.010));}
+ float br=.012*k;p.y-=br+.03;float lean=.05*sin(ph*6.283);vec2 q=vec2(abs(p.x-lean*smoothstep(-.4,.4,p.y)),p.y);
+ o=length((q-vec2(0.,.455))/vec2(.86,1.14))-.084;o=mn(o,sg(q,vec2(0.,.28),vec2(0.,.37),.036));o=mn(o,sg(q,vec2(0.,.245),vec2(.16,.195),.050));o=mn(o,sg(q,vec2(.072,.15),vec2(.045,-.10),.088));o=mn(o,length((q-vec2(.095,.13))/vec2(1.,1.15))-.090);
+ vec2 el=vec2(.31,-.03),ha=vec2(.375,-.235);o=mn(o,length(q-vec2(.20,.19))-.060);o=mn(o,sg(q,vec2(.205,.19),el,.045));o=mn(o,sg(q,el,ha,.034));
+ o=mn(o,sg(q,vec2(.06,-.22),vec2(.39,-.30),.074));o=mn(o,sg(q,vec2(.39,-.31),vec2(.05,-.40),.052));return o;}
+float fig(vec2 p,float k){if(mv>2.5)return home(p,k);float sw=.012*sin(ph*6.283);float x=abs(p.x-sw);vec2 q=vec2(x,p.y);
  float y=0.,kx=.13,ky=-.42,hy=.0,by;vec2 el,ha;
  if(mv<.5){float dip=.05*smoothstep(.0,.25,k)*(1.-smoothstep(.25,.6,k));y=-dip;by=mix(.30,.80,k)+y;ha=vec2(mix(.24,.27,k),by);el=vec2(mix(.25,.30,k),mix(.10,.55,k)+y);}
  else if(mv<1.5){y=mix(-.16,.18,k);by=.62;ha=vec2(.33,by);el=vec2(mix(.31,.36,k),mix(.36,.27,k));}
@@ -41,8 +55,11 @@ const HP={amber:[[.93,.74,.40],[.91,.60,.33],[.27,.26,.27],[.74,.36,.26]],
  push:[[.10,.025,.015],[.34,.07,.02],[.95,.47,.17],[.55,.10,.05]],
  pull:[[.015,.03,.09],[.03,.09,.27],[.42,.62,.93],[.62,.27,.18]],
  legs:[[.05,.025,.09],[.17,.07,.29],[.77,.56,.88],[.75,.28,.25]],
- upper:[[.02,.055,.045],[.05,.18,.14],[.70,.80,.60],[.60,.36,.14]]};
-const HM={push:0,pull:1,squat:2};
+ upper:[[.02,.055,.045],[.05,.18,.14],[.70,.80,.60],[.60,.36,.14]],
+ rope:[[.09,.015,.04],[.33,.04,.12],[.97,.50,.55],[.90,.45,.16]],
+ home:[[.01,.05,.065],[.02,.18,.22],[.42,.80,.86],[.62,.42,.20]],
+ rest:[[.05,.04,.03],[.21,.14,.06],[.90,.76,.50],[.50,.28,.42]]};
+const HM={push:0,pull:1,squat:2,rope:3,pushup:4,rest:5};
 const GR=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d'),d=x.createImageData(256,256);for(let i=0;i<d.data.length;i+=4){const v=Math.random()*255;d.data[i]=d.data[i+1]=d.data[i+2]=v;d.data[i+3]=26}x.putImageData(d,0,0);return c})();
 const hp=(w,h,md,o)=>{w=Math.max(2,Math.round(w));h=Math.max(2,Math.round(h));if(HC.width<w||HC.height<h){HC.width=Math.max(HC.width,w);HC.height=Math.max(HC.height,h)}HG.viewport(0,0,w,h);HG.uniform2f(HU.R,w,h);HG.uniform1f(HU.md,md);for(const k of['t','ph','fl','mv','bl'])HG.uniform1f(HU[k],o[k]||0);HG.uniform4fv(HU.V,o.V||[0,0,1,1]);['a','b','c','d'].forEach((k,i)=>HG.uniform3fv(HU[k],o.pal[i]));HG.drawArrays(HG.TRIANGLES,0,3);return[1,HC.height-h+1,w-2,h-2]};
 const LP=LG.map(p=>new Path2D(p)),FP=new Path2D(FF),TC=document.createElement('canvas'),SC=document.createElement('canvas');

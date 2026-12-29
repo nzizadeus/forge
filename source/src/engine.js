@@ -172,7 +172,7 @@ const estimate = (D, rt) => {
   const past = D.sessions.filter(s => s.rid === rt.id && !s.partial && !s.short && sessionMinutes(s) >= 10).sort((a, b) => b.t0 - a.t0).slice(0, 3).map(sessionMinutes).sort((a, b) => a - b);
   if (past.length >= 2) return { min:past[Math.floor(past.length / 2)], real:true };
   if (rt.lad) { const n = rt.lad.n; let t = 0; for (const i of rt.items) t += exOf(D, i.ex).mode === 'cardio' ? i.lo * 60 * (n - 1) : sum(ladder(i.hi, n).map(r => 20 + r * 4)); return { min:Math.max(1, Math.round((t + n * 20) / 60)), real:false }; }
-  let s = 0; for (const i of rt.items) { if (i.opt) continue; s += exOf(D, i.ex).mode === 'cardio' ? i.lo * 60 + 60 : i.sets * (45 + i.rest) + 75; }
+  const all = rt.items.every(i => i.opt); let s = 0; for (const i of rt.items) { if (i.opt && !all) continue; s += exOf(D, i.ex).mode === 'cardio' ? i.lo * 60 + 60 : i.sets * (45 + i.rest) + 75; }
   return { min:Math.max(1, Math.round(s / 60)), real:false };
 };
 
