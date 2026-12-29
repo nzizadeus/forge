@@ -70,6 +70,7 @@ const missed = (D, from, today) => { const on = new Set(trainDays(D, from, today
 /* ---------- one target per workout ---------- */
 /* Built only from complete logged sets. Without them the target is simply to log a starting point. */
 const targetFor = (D, rt, o = {}) => {
+  if (rt.lad) return null; /* the ladder is its own target */
   const place = o.place || 'gym', today = o.today, C = [];
   rt.items.forEach((i, n) => {
     const x = exOf(D, i.ex); if (x.mode === 'cardio' || i.opt) return; const pr = prefOf(D, i.ex), it0 = { ...i, machine:pr.machine || '' }, style = styleOf(D, it0), H = historyOf(D, i.ex, { style, machine:it0.machine, skip:o.skip });
@@ -95,6 +96,7 @@ const goalMet = (D, s, g) => { if (!g || g.kind === 'start') return false; const
 
 /* ---------- short on time ---------- */
 const shortVersion = (D, rt, goal) => {
+  if (rt.lad) return { ...rt, lad:{ n:Math.min(3, rt.lad.n) } };
   const L = rt.items.filter(i => exOf(D, i.ex).mode !== 'cardio' && !i.opt), pick = []; const add = i => { if (i && pick.length < 3 && !pick.includes(i)) pick.push(i); };
   if (goal && goal.ex) add(L.find(i => i.ex === goal.ex)); const grp = i => exOf(D, i.ex).grp, big = i => ['compound', 'cali'].includes(exOf(D, i.ex).kind);
   L.filter(big).forEach(i => { if (!pick.some(p => grp(p) === grp(i))) add(i); }); L.filter(big).forEach(add); L.forEach(add);
@@ -108,8 +110,8 @@ const msNow = (D, m) => {
   const clean = h => h.e.effort !== 'form';
   if (m.type === 'body') { const W = D.weights.filter(w => !w.prov).sort((a, b) => a.date < b.date ? -1 : 1); return W.length ? { v:W[W.length - 1].kg, date:W[W.length - 1].date } : null; }
   let best = null; const put = (v, date) => { if (v != null && (!best || v > best.v)) best = { v, date }; };
-  if (m.type === 'reps' || m.type === 'time') { D.tests.filter(t => t.ex === m.ex).forEach(t => put(t.r, t.date)); historyOf(D, m.ex, { style:m.type === 'time' ? 'hold' : 'body' }).filter(clean).reverse().forEach(h => work(h.e).forEach(s => put(s.r, h.date))); }
-  else historyOf(D, m.ex, { style:'load' }).filter(clean).reverse().forEach(h => work(h.e).filter(s => s.r >= (m.reps || 1)).forEach(s => put(+s.w, h.date)));
+  if (m.type === 'reps' || m.type === 'time') { D.tests.filter(t => t.ex === m.ex).forEach(t => put(t.r, t.date)); historyOf(D, m.ex, { lad:1, style:m.type === 'time' ? 'hold' : 'body' }).filter(clean).reverse().forEach(h => work(h.e).forEach(s => put(s.r, h.date))); }
+  else historyOf(D, m.ex, { lad:1, style:'load' }).filter(clean).reverse().forEach(h => work(h.e).filter(s => s.r >= (m.reps || 1)).forEach(s => put(+s.w, h.date)));
   return best;
 };
 const msHit = (m, n) => !!n && (m.to < m.from ? n.v <= m.to : n.v >= m.to);
@@ -180,7 +182,7 @@ const toneIx = D => ({ gentle:1, balanced:2, direct:3 }[D.coach.tone] || 3);
 const lineFor = (D, ctx, f, day) => { const C = D.coach, said = C.said || (C.said = {}), had = said[ctx]; const ok = LINES[ctx].filter(l => l[4](f)); if (!ok.length) return null; const stay = had && had.day === day && ok.find(l => l[0] === had.id); const hist = (had && had.log) || [], pick = stay || (ctx === 'after' ? ok[0] : ok.slice().sort((a, b) => hist.lastIndexOf(a[0]) - hist.lastIndexOf(b[0]))[0]); if (!stay) said[ctx] = { day, id:pick[0], log:[...hist, pick[0]].slice(-8) }; return fill(pick[toneIx(D)], f); };
 const factsBefore = (D, today, rt, goal) => { const mon = mondayOf(today), n = trainDays(D, mon, today).length, g = weekGoal(D, mon), b = rt && rt.items.some(i => i.ex === 'bench') && historyOf(D, 'bench')[0], l = [...D.sessions.map(s => s.date), ...D.reported.map(r => r.date)].sort().pop(), B = b && work(b.e); return { n, left:g - n, goal, w:goal && goal.w != null ? num(goal.w) : null, pull:rt && rt.items.some(i => i.ex === 'pullup'), mu:D.milestones.some(m => m.ex === 'muscleup' && !m.done), bw:B && B.length ? num(Math.max(...B.map(s => +s.w || 0))) : null, br:B && B.length ? Math.max(...B.map(s => s.r)) : null, gap:l ? daysBetween(l, today) : 0, dow:noon(today).getDay(), st:streaks(D, today).now }; };
 const factsAfter = (D, s) => { const mon = mondayOf(s.date), tr = trainDays(D, mon, s.date), g = weekGoal(D, mon), m = summary(D, s), p = D.sessions.filter(q => q.rid && q.rid === s.rid && q.t0 < s.t0).pop(); return { met:goalMet(D, s, s.goal), n:tr.length, closed:strength(D, s) && g > 0 && tr.length === g, pr:m.pr[0] && exOf(D, m.pr[0].ex).name.toLowerCase(), upN:m.gains.length, up:m.gains[0] && exOf(D, m.gains[0].ex).name.toLowerCase(), day:p && daysBetween(p.date, s.date) === 7 ? noon(p.date).toLocaleDateString('en-GB', { weekday:'long' }) : null, short:s.short, total:D.sessions.length, sets:m.sets }; };
-const factsProgress = (D, today) => { const T = D.tests.filter(t => t.ex === 'pullup'), a = T[0] && T[0].r, n = Math.max(0, ...T.map(t => t.r), ...historyOf(D, 'pullup', { style:'body' }).flatMap(h => reps(h.e))), r = rolling(D, today); return { pp:a && n > a ? Math.round((n - a) / a * 100) : 0, st:streaks(D, today).now, hit:r.hit, plan:r.plan }; };
+const factsProgress = (D, today) => { const T = D.tests.filter(t => t.ex === 'pullup'), a = T[0] && T[0].r, n = Math.max(0, ...T.map(t => t.r), ...historyOf(D, 'pullup', { lad:1, style:'body' }).flatMap(h => reps(h.e))), r = rolling(D, today); return { pp:a && n > a ? Math.round((n - a) / a * 100) : 0, st:streaks(D, today).now, hit:r.hit, plan:r.plan }; };
 
 /* ---------- notification plan ---------- */
 /* Local wall-clock time in a named zone to a real moment */

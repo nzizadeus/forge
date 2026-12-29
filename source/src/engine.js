@@ -24,6 +24,7 @@ const historyOf = (D, id, o = {}) => {
   for (const s of D.sessions) {
     if (s.id === o.skip) continue;
     for (const e of s.ex) if (e.ex === id && !e.skipped) {
+      if (e.lad && !o.lad) continue; /* ladder sets drop on purpose, so they never steer a normal workout */
       if (o.style && styleOf(D, e) !== o.style) continue;
       if (o.machine != null && (e.machine || '') !== o.machine) continue;
       if (e.cardio ? !e.cardio.ok : !work(e).length) continue;
@@ -136,7 +137,7 @@ const recordsIn = (D, ses) => {
   const out = [];
   for (const e of ses.ex) {
     if (e.skipped || e.cardio) continue; const W = work(e); if (!W.length) continue;
-    const style = styleOf(D, e), P = historyOf(D, e.ex, { style, machine:e.machine || '', skip:ses.id }).filter(h => h.t < (ses.t0 || +noon(ses.date)));
+    const style = styleOf(D, e), P = historyOf(D, e.ex, { lad:1, style, machine:e.machine || '', skip:ses.id }).filter(h => h.t < (ses.t0 || +noon(ses.date)));
     if (!P.length) continue; const old = P.flatMap(h => work(h.e));
     if (style === 'load' || style === 'added') {
       const b = baselineOf(D, e.ex), prev = Math.max(...old.map(s => +s.w || 0), style === 'load' && b && b.w || 0), now = Math.max(...W.map(s => +s.w || 0));
@@ -153,7 +154,7 @@ const gainsIn = (D, ses) => {
   const out = [];
   for (const e of ses.ex) {
     if (e.skipped || e.cardio || !work(e).length) continue;
-    const style = styleOf(D, e), p = historyOf(D, e.ex, { style, machine:e.machine || '', skip:ses.id }).filter(h => h.t < (ses.t0 || +noon(ses.date)))[0]; if (!p) continue;
+    const style = styleOf(D, e), p = historyOf(D, e.ex, { lad:e.lad, style, machine:e.machine || '', skip:ses.id }).filter(h => !!h.e.lad === !!e.lad && h.t < (ses.t0 || +noon(ses.date)))[0]; if (!p) continue;
     const A = work(e), B = work(p.e), wa = Math.max(...A.map(s => +s.w || 0)), wb = Math.max(...B.map(s => +s.w || 0));
     if (usesKg(style) && wa !== wb) { const d = style === 'assist' ? wb - wa : wa - wb; if (d > 0) out.push({ ex:e.ex, text:style === 'assist' ? `${num(d)} kg less help` : `+${num(d)} kg` }); continue; }
     const k = Math.min(A.length, B.length), d = sum(A.slice(0, k).map(s => s.r)) - sum(B.slice(0, k).map(s => s.r));
@@ -170,6 +171,7 @@ const summary = (D, s) => {
 const estimate = (D, rt) => {
   const past = D.sessions.filter(s => s.rid === rt.id && !s.partial && !s.short && sessionMinutes(s) >= 10).sort((a, b) => b.t0 - a.t0).slice(0, 3).map(sessionMinutes).sort((a, b) => a - b);
   if (past.length >= 2) return { min:past[Math.floor(past.length / 2)], real:true };
+  if (rt.lad) { const n = rt.lad.n; let t = 0; for (const i of rt.items) t += exOf(D, i.ex).mode === 'cardio' ? i.lo * 60 * (n - 1) : sum(ladder(i.hi, n).map(r => 20 + r * 4)); return { min:Math.max(1, Math.round((t + n * 20) / 60)), real:false }; }
   let s = 0; for (const i of rt.items) { if (i.opt) continue; s += exOf(D, i.ex).mode === 'cardio' ? i.lo * 60 + 60 : i.sets * (45 + i.rest) + 75; }
   return { min:Math.max(1, Math.round(s / 60)), real:false };
 };
@@ -206,7 +208,15 @@ const newEntry = (D, i, o = {}) => {
   if (acc && acc.style === style) e.took = 1;
   return e;
 };
-const buildSession = (D, rt, date, now, o = {}) => ({ id:uid('s'), rid:rt.id || null, name:rt.name, place:o.place || 'gym', date, t0:now, t1:null, paused:0, pausedAt:null, last:now, ex:rt.items.map(i => newEntry(D, i, { ...o, today:date })) });
+/* A ladder: every round drops, from the top number down. 5 in five rounds is 5 4 3 2 1; 10 is 10 8 6 4 2.
+   Cardio in a ladder is done between the rounds, so it happens one time fewer than there are rounds. */
+const ladder = (top, n) => Array.from({ length:n }, (_, k) => Math.max(1, Math.round(top * (n - k) / n)));
+const ladEntry = (D, i, n, o) => { const e = newEntry(D, { ...i, sets:n }, o); delete e.took; delete e.opt; delete e.ss;
+  if (e.cardio) { e.each = i.lo; e.cardio = { min:i.lo * (n - 1), rounds:n - 1, ok:0 }; return e; }
+  const h = historyOf(D, i.ex, { lad:1, style:styleOf(D, e) }).find(h => h.e.lad), w = usesKg(styleOf(D, e)) ? i.w != null ? i.w : h ? Math.max(...work(h.e).map(s => +s.w || 0)) : null : null; e.lad = 1; e.lo = 1; e.sets = ladder(i.hi, n).map(r => ({ kind:'work', w, r, ok:0 })); return e; };
+/* Every round of the last one done as planned: the next one can start a little higher */
+const ladderUp = (D, rt) => { if (!rt || !rt.lad) return null; const s = D.sessions.filter(q => q.rid === rt.id && q.lad).pop(); if (!s || s.partial || s.short) return null; const L = rt.items.filter(i => exOf(D, i.ex).mode !== 'cardio'); if (!L.length || !L.every(i => { const e = s.ex.find(q => q.ex === i.ex && q.lad), W = e ? work(e) : [], P = ladder(i.hi, rt.lad.n); return W.length >= P.length && P.every((r, k) => W[k].r >= r); })) return null; return L.map(i => ({ ex:i.ex, to:i.hi + (i.hi >= 10 ? 2 : 1) })); };
+const buildSession = (D, rt, date, now, o = {}) => ({ ...(rt.lad ? { lad:{ n:rt.lad.n } } : {}), id:uid('s'), rid:rt.id || null, name:rt.name, place:o.place || 'gym', date, t0:now, t1:null, paused:0, pausedAt:null, last:now, ex:rt.items.map(i => rt.lad ? ladEntry(D, i, rt.lad.n, { ...o, today:date }) : newEntry(D, i, { ...o, today:date })) });
 
 /* ---------- merging, importing, migrating ---------- */
 const MIGRATE = { 1: d => ({ ...freshState(), ...d, schema:2, del:d.del || {}, tests:d.tests || [], reported:d.reported || [] }),
@@ -247,4 +257,4 @@ const toCSV = D => {
   D.measures.forEach(m => rows.push([m.date, 'Measurement', m.part, '', m.prov ? 'provisional' : 'measured', '', m.unit, m.v2 ? m.v + ' to ' + m.v2 : m.v, '', '', '', '', '', '', '', '', '', '', '']));
   return rows.map(r => r.map(csvCell).join(',')).join('\r\n');
 };
-if (typeof module !== 'undefined') module.exports = { iso, addDays, daysBetween, suggest, bump, historyOf, recordsIn, gainsIn, summary, estimate, programDay, checkpoints, planFor, consistency, buildSession, newEntry, merge, migrate, readBackup, toCSV, lastText, nextWeight, roundDown, weekAvg, clone, noon };
+if (typeof module !== 'undefined') module.exports = { iso, addDays, daysBetween, suggest, bump, historyOf, recordsIn, ladder, ladderUp, gainsIn, summary, estimate, programDay, checkpoints, planFor, consistency, buildSession, newEntry, merge, migrate, readBackup, toCSV, lastText, nextWeight, roundDown, weekAvg, clone, noon };

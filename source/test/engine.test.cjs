@@ -37,4 +37,10 @@ t('Backup file round trip, and bad files are refused',()=>{const D=fresh();add(D
 t('Old app backup imports',()=>{const r=E.readBackup(JSON.stringify({sessions:[{id:'a',date:'2026-05-01',type:'strength',exercises:[{name:'Bench',sets:[{reps:8,weight:60}]}]},{id:'b',date:'2026-05-02',type:'rope',minutes:15}]}));assert.equal(r.kind,'old');assert.equal(r.data.sessions.length,2);assert.equal(r.data.sessions[1].ex[0].cardio.min,15)});
 t('CSV holds every logged set',()=>{const D=fresh();add(D,'bench',[[60,10],[60,9]]);const c=E.toCSV(D);assert.match(c,/Flat barbell bench press,1,work,60,total,10/);assert.match(c,/provisional,90.5/)});
 t('Sample history builds and stays separate',()=>{const D=E.DEMO('2027-02-01');assert(D.sessions.length>20);assert(!D.baselines.length)});
+t('Ladder: reps drop each round, rope between rounds',()=>{assert.deepEqual(E.ladder(5,5),[5,4,3,2,1]);assert.deepEqual(E.ladder(10,5),[10,8,6,4,2]);assert.deepEqual(E.ladder(10,10),[10,9,8,7,6,5,4,3,2,1]);assert.deepEqual(E.ladder(3,5),[3,2,2,1,1]);
+ const D=fresh(),rt={id:'L',name:'Ladder',folder:'home',lad:{n:5},items:[{ex:'pullup',sets:2,lo:1,hi:5,rest:0},{ex:'goblet',sets:2,lo:1,hi:10,w:20,rest:0},{ex:'rope',sets:1,lo:2,hi:2,rest:0}]};D.routines.push(rt);const s=E.buildSession(D,rt,'2027-01-09',+E.noon('2027-01-09'));
+ assert.deepEqual(s.ex[0].sets.map(q=>q.r),[5,4,3,2,1]);assert(s.ex[1].sets.every(q=>q.w===20));assert.equal(s.ex[2].cardio.min,8);
+ add(D,'pullup',[[null,3],[null,3]],{date:'2027-01-05'});const before=JSON.stringify(sg(D,'pullup',2,3,{today:'2027-01-12'}));s.ex.forEach(e=>{e.sets.forEach(q=>q.ok=1);if(e.cardio)e.cardio.ok=1});s.t1=s.t0+12e5;D.sessions.push(s);
+ assert.equal(JSON.stringify(sg(D,'pullup',2,3,{today:'2027-01-12'})),before,'a ladder never changes the advice for normal pull-ups');assert.equal(E.recordsIn(D,s)[0].by,2,'but a best set in it is still a best');
+ assert.deepEqual(E.ladderUp(D,rt).map(q=>q.to),[6,12]);s.ex[0].sets[2].r=2;assert.equal(E.ladderUp(D,rt),null,'one short round: same ladder again')});
 console.log(n+' passed');
