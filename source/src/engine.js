@@ -131,7 +131,7 @@ const lastText = (D, e) => {
 const cardioText = c => ['min','dist','incline','speed','res','cad','rounds'].filter(k => c[k]).map(k => k === 'res' ? 'level ' + num(c[k]) : num(c[k]) + (METRIC[k][1] === '%' ? '%' : ' ' + METRIC[k][1])).join(', ');
 
 /* ---------- records and improvements: logged sets only ---------- */
-/* A first logged session is a starting point, never a record. */
+/* A first logged session is a starting point, never a record. A new best is a heavier weight than ever, or more reps or seconds in a bodyweight move. */
 const recordsIn = (D, ses) => {
   const out = [];
   for (const e of ses.ex) {
@@ -144,7 +144,7 @@ const recordsIn = (D, ses) => {
     }
     let best = null;
     for (const s of W) { const cmp = old.filter(q => style === 'assist' ? (+q.w || 0) <= (+s.w || 0) : (+q.w || 0) >= (+s.w || 0)); if (!cmp.length) continue; const m = Math.max(...cmp.map(q => q.r)); if (s.r > m && (!best || s.r - m > best.by)) best = { ex:e.ex, type:style === 'hold' ? 'hold' : 'reps', w:usesKg(style) ? +s.w || 0 : null, r:s.r, by:s.r - m }; }
-    if (best) out.push(best);
+    if (best && !usesKg(style)) out.push(best); /* with weights, extra reps are progress; only a heavier weight is a new best */
   }
   return out;
 };
