@@ -1,5 +1,9 @@
 /* What every control does */
-const isDark = () => D.settings.theme === 'dark' || (D.settings.theme === 'auto' && (document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches));
+/* While Forge is in the background iOS switches it to dark and back to photograph it for the app switcher.
+   Reacting to that left a black screen on return, so the phone's setting is only read while Forge is in view. */
+let shown = null, hold = 0; const phoneDark = () => { if (shown != null && (document.hidden || performance.now() < hold)) return shown; return shown = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; };
+const isDark = () => D.settings.theme === 'dark' || (D.settings.theme === 'auto' && phoneDark());
+const retheme = () => { if (!document.hidden && D && app.classList.contains('dark') !== isDark()) render(); };
 /* What you are in the middle of: the screen, the open sheet, an unsaved routine and anything typed.
    Kept on the phone so leaving the app, or iOS closing it, does not lose it. */
 const KEEP = ['v', 'sheet', 'buf', 'folder', 'ex', 'sid', 'pid', 'ed', 'ed0', 'open', 'pick', 'pickFor', 'grp', 'q', 'range', 'pose', 'place', 'tm', 'run', 'base', 'at', 'rt', 'iv', 'opn', 'asked', 'f', 'pl', 'cx', 'mf', 'rep', 'cal', 'prov', 'wt', 'wtd'];
