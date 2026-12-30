@@ -9,7 +9,7 @@ r=lambda f:open('src/'+f,encoding='utf-8').read()
 pub='--public' in sys.argv
 sam='--sample' in sys.argv
 pre='--preview' in sys.argv;pub=pub or pre
-js=[('../test/sample-profile.js' if f=='personal.js' and sam else f) for f in ['data.js','engine.js','coach.js','personal.js','demo.js','store.js','icons.js','ui.js','sheets.js','heat.js','push.js','actions.js','coachui.js','start.js'] if not(f=='personal.js' and not sam and (pub or not os.path.exists('src/personal.js')))]
+js=[('../test/sample-profile.js' if f=='personal.js' and sam else f) for f in ['data.js','engine.js','coach.js','personal.js','demo.js','store.js','icons.js','ui.js','sheets.js','heat.js','push.js','actions.js','coachui.js','swipe.js', 'start.js'] if not(f=='personal.js' and not sam and (pub or not os.path.exists('src/personal.js')))]
 out='''<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Forge prototype</title><meta name="claude:search" content="Forge, a personal fitness app for logging gym, home and cardio workouts. Shows what to train today, what was lifted last time and what to try next, with rest timers, routines, progress and backups. Black and white with a blurred lifter and a glowing block F.">
 <style>
 '''+r('app.css')+'</style></head><body><main class="ph" id="app"></main>\n'+'<script>\n'+('window.FORGE_PREVIEW=1;\n' if pre else '')+'{\n'+''.join('/* ===== '+f+' ===== */\n'+r(f)+'\n' for f in js)+'}\n</script>'+'</body></html>'
