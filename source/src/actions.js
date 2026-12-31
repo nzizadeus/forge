@@ -53,7 +53,7 @@ const finishNow = () => { const s = act(); if (s.lad) s.ex.forEach(e => { if (!e
 const newEd = f => { S.ed = { name:'', folder:f || S.folder || 'gym', items:[] }; S.ed0 = JSON.stringify(S.ed); S.open = -1; };
 const itemFor = id => { const x = X(id); return x.mode === 'cardio' ? { ex:id, sets:1, lo:x.lo || 20, hi:x.lo || 20, rest:0 } : { ex:id, sets:2, lo:x.lo, hi:x.hi, rest:D.settings.rest[x.kind] || 90 }; };
 const fixss = L => L.forEach((x, i) => { if (x.ss && !((L[i - 1] && L[i - 1].ss === x.ss) || (L[i + 1] && L[i + 1].ss === x.ss))) delete x.ss; });
-const startSession = (rt, o = {}) => { const s = buildSession(D, rt, today(), now(), { place:placeFor(rt) }); Object.assign(s, o); if (shows('target') && s.goal === undefined && rt.id && !s.solo) s.goal = targetFor(D, rt, { today:today(), place:placeFor(rt) }); D.active = s; S.opn = null; S.asked = null; scr.active = 0; };
+const startSession = (rt, o = {}) => { const s = buildSession(D, rt, today(), now(), { place:placeFor(rt) }); Object.assign(s, o); if (shows('target') && s.goal === undefined && rt.id && !s.solo) s.goal = targetFor(D, rt, { today:today(), place:placeFor(rt) }); if (CO().on && !s.solo && !s.short && rt.id) { const p = allOut(D, rt); if (p) s.push = p; } delete D.vows[today()]; D.active = s; S.opn = null; S.asked = null; scr.active = 0; };
 
 const A = {
   go, back() { const p = hist.pop(); if (p) { [S.v] = p; if (p[1]) S.ex = p[1]; if (p[2]) S.sid = p[2]; } else S.v = 'today'; close(); render(); }, close() { close(); commit(1); render(); }, none() {},

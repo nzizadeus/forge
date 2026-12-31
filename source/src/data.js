@@ -88,5 +88,5 @@ const freshState = () => ({
   routines: Object.entries(TEMPLATES).map(([id, t]) => ({ id, u:0, ...JSON.parse(JSON.stringify(t)) })),
   week: { 1:null, 2:null, 3:null, 4:null, 5:null, 6:null, 0:null }, moves: {},
   programs: [], custom: [], prefs: {}, accepted: {}, reported: [], baselines: [], tests: [],
-  weights: [], measures: [], milestones: [], reports: [], breaks: [], weekLog: [], coach: coachDefaults(), sessions: [], active: null, lastExport: null,
+  weights: [], measures: [], milestones: [], reports: [], breaks: [], weekLog: [], vows: {}, answers: {}, coach: coachDefaults(), sessions: [], active: null, lastExport: null,
 });

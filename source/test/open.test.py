@@ -8,7 +8,7 @@ vis=lambda h:"Object.defineProperty(document,'hidden',{value:%s,configurable:tru
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome')
     def run(js,away=None):
-        g=b.new_context(viewport=dict(width=414,height=848)).new_page();g.on('pageerror',lambda e:(print('ERR',e),bad.append('error')));g.goto('file://'+os.path.abspath('out/forge-sample.html'));R=lambda:g.wait_for_function('window.FORGE&&FORGE.ready');R();g.evaluate('FORGE.A.start()');g.evaluate(js) if js else 0;g.wait_for_timeout(150)
+        g=b.new_context(viewport=dict(width=414,height=848)).new_page();g.on('pageerror',lambda e:(print('ERR',e),bad.append('error')));g.goto('file://'+os.path.abspath('out/forge-sample.html'));R=lambda:g.wait_for_function('window.FORGE&&FORGE.ready');R();g.evaluate('FORGE.A.start();FORGE.D.reported=[]');g.evaluate(js) if js else 0;g.wait_for_timeout(150)
         if away is None:g.evaluate(vis('true')+";dispatchEvent(new Event('pagehide'))");g.reload();R()
         else:
             g.evaluate(vis('true'));g.evaluate(f"(()=>{{const n=Date.now;Date.now=()=>n()+{away}*6e4}})()");g.evaluate(vis('false'))
@@ -24,7 +24,7 @@ with sync_playwright() as p:
     r=run("FORGE.A.go('progress')",15);ok('Fifteen minutes away: opening, then Today',r==['today',True,None,True],r)
     r=run("FORGE.A.begin('push')",15);ok('Fifteen minutes away in a workout: stays',r[:2]==['active',False],r)
 with sync_playwright() as p:
-    b=p.chromium.launch(executable_path='/usr/bin/google-chrome');c=b.new_context(viewport=dict(width=414,height=896));g=c.new_page();U='file://'+os.path.abspath('out/forge-sample.html');g.goto(U);g.wait_for_function('window.FORGE&&FORGE.ready');g.evaluate('FORGE.A.start()');g.wait_for_timeout(200)
+    b=p.chromium.launch(executable_path='/usr/bin/google-chrome');c=b.new_context(viewport=dict(width=414,height=896));g=c.new_page();U='file://'+os.path.abspath('out/forge-sample.html');g.goto(U);g.wait_for_function('window.FORGE&&FORGE.ready');g.evaluate('FORGE.A.start();FORGE.D.reported=[]');g.wait_for_timeout(200)
     c.add_init_script("window.__p=[];const f=()=>{const a=document.getElementById('app');if(a&&a.firstChild){const r=a.getBoundingClientRect(),s=document.querySelector('.bar'),q=s&&s.getBoundingClientRect(),z=document.querySelector('.spl');__p.push([Math.round(r.top),Math.round(r.height),q?Math.round(q.top):-1,z?(z.classList.contains('bye')?'fading':'opening'):'open'])}requestAnimationFrame(f)};requestAnimationFrame(f)");g.goto('about:blank');g.goto(U);g.wait_for_timeout(4500);q=g.evaluate('__p');ks={x[3] for x in q};pos={tuple(x[:3]) for x in q}
     ok('Nothing moves while the app opens',len(pos)==1 and ks=={'opening','fading','open'},[pos,ks])
     leave=vis('true');back=vis('false')
@@ -32,7 +32,7 @@ with sync_playwright() as p:
     g.evaluate(leave);g.evaluate("(()=>{const n=Date.now;Date.now=()=>n()+3*6e4})()");g.evaluate(back);ok('After a few minutes it refreshes',g.evaluate("document.querySelector('.sc').dataset.keep!=='1'"))
     g.evaluate("FORGE.A.go('today')");d0=g.evaluate("document.querySelector('.lab').textContent");g.evaluate(leave);g.evaluate("FORGE.shift(864e5)");g.evaluate("document.querySelector('.sc').dataset.keep=1");g.evaluate(back);ok('Past midnight it shows the new day',g.evaluate("document.querySelector('.sc').dataset.keep!=='1'") and g.evaluate("document.querySelector('.lab').textContent")!=d0)
 with sync_playwright() as p:
-    b=p.chromium.launch(executable_path='/usr/bin/google-chrome');c=b.new_context(viewport=dict(width=414,height=896),has_touch=True);g=c.new_page();g.on('pageerror',lambda e:(print('ERR',e),bad.append('error')));U='file://'+os.path.abspath('out/forge-sample.html');go=lambda:(g.goto('about:blank'),g.goto(U),g.wait_for_function('window.FORGE&&FORGE.ready'));go();g.evaluate('FORGE.A.start()');g.wait_for_timeout(200)
+    b=p.chromium.launch(executable_path='/usr/bin/google-chrome');c=b.new_context(viewport=dict(width=414,height=896),has_touch=True);g=c.new_page();g.on('pageerror',lambda e:(print('ERR',e),bad.append('error')));U='file://'+os.path.abspath('out/forge-sample.html');go=lambda:(g.goto('about:blank'),g.goto(U),g.wait_for_function('window.FORGE&&FORGE.ready'));go();g.evaluate('FORGE.A.start();FORGE.D.reported=[]');g.wait_for_timeout(200)
     c.add_init_script("window.__b=[];const f=()=>{if(document.querySelector('.spl'))__b.push(getComputedStyle(document.body).backgroundColor);requestAnimationFrame(f)};requestAnimationFrame(f)")
     go();g.wait_for_timeout(1400);q=g.evaluate('__b');ok('The strip behind the clock starts black and warms up with the artwork',q[0]=='rgb(0, 0, 0)' and q[-1]!='rgb(0, 0, 0)' and len(set(q))>3,[q[0],q[-1],len(set(q))])
     go();g.evaluate("document.querySelector('.spl').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}))");g.wait_for_timeout(150);ok('A swipe to leave does not cut the opening',g.locator('.spl:not(.skip)').count()==1)

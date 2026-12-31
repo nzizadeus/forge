@@ -50,7 +50,8 @@ const wallSize = (D, p) => { if (!p.days) return Math.max(10, p.n || 50); let n 
 const wall = (D, p, today) => {
   const end = p.done ? p.done.date : p.stop && p.status !== 'on' ? p.stop : today, n = p.n || wallSize(D, p), T = trainDays(D, p.start, end), has = new Set(T.map(t => t.id)), X = between(D.sessions, p.start, end).filter(s => !s.solo && !has.has(s.id) && setsIn(s) >= 3).map(s => ({ id:s.id, date:s.date, name:s.name, how:'extra' }));
   /* day by day: a missed gym day opens a gap, and the next extra session closes it */
-  let gap = 0; const fill = []; if (p.days) for (let d = p.start; d <= end; d = addDays(d, 1)) { const tr = T.some(t => t.date === d), pl = daysBetween(p.start, d) < p.days && primary(D, planFor(D, d), d) && !inBreak(D, d); if (pl && !tr && d < end) gap++; else if (tr && !pl && gap) gap--; for (const x of X) if (x.date === d && gap > 0) { gap--; fill.push(x); } }
+  const made = new Set(Object.values(D.answers || {}).map(a => a.to).filter(Boolean)); /* a make-up day closes a gap, it is not a new planned day */
+  let gap = 0; const fill = []; if (p.days) for (let d = p.start; d <= end; d = addDays(d, 1)) { const tr = T.some(t => t.date === d), pl = daysBetween(p.start, d) < p.days && !made.has(d) && primary(D, planFor(D, d), d) && !inBreak(D, d); if (pl && !tr && d < end) gap++; else if (tr && !pl && gap) gap--; for (const x of X) if (x.date === d && gap > 0) { gap--; fill.push(x); } }
   const list = [...T, ...(p.days ? fill : X)].sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0).slice(0, n), day = daysBetween(p.start, today) + 1;
   return { n, list, laid:list.length, left:n - list.length, full:list.length >= n, day, soon:day < 1, late:!!p.days && day > p.days, behind:Math.min(gap, n - list.length) };
 };
@@ -66,6 +67,13 @@ const wallCheck = (D, today) => {
 };
 /* Planned strength days that passed without training or a move */
 const missed = (D, from, today) => { const on = new Set(trainDays(D, from, today).map(t => t.date)), o = []; for (let d = from; d < today; d = addDays(d, 1)) if (primary(D, planFor(D, d), d) && !on.has(d) && !inBreak(D, d)) o.push(d); return o; };
+
+/* The latest missed day of the past week that has not been answered for */
+const unanswered = (D, today) => { const f = firstDay(D); if (!f) return null; const a = addDays(today, -6); return missed(D, f > a ? f : a, today).filter(d => !(D.answers || {})[d]).pop() || null; };
+/* First day it can be made up: today or later this week, never on top of another planned workout */
+const makeupDay = (D, today) => { const on = trainedOn(D); for (let i = 0; i < 7; i++) { const d = addDays(today, i), id = planFor(D, d); if (!inBreak(D, d) && !on.has(d) && !Object.values(D.answers || {}).some(a => a.to === d) && !(id && heavy(D, id) && !(D.routines.find(r => r.id === id).folder === 'home'))) return d; } return null; };
+/* One all-out set per workout: a small, safe exercise that has been done before, a different one each time */
+const allOut = (D, rt) => { if (!rt || rt.lad || D.coach.tone !== 'direct') return null; const L = rt.items.filter(i => { const x = exOf(D, i.ex); return !i.opt && x.mode !== 'cardio' && x.mode !== 'hold' && x.kind === 'iso' && historyOf(D, i.ex).length; }); return L.length ? L[D.sessions.filter(s => s.rid === rt.id).length % L.length].ex : null; };
 
 /* ---------- one target per workout ---------- */
 /* Built only from complete logged sets. Without them the target is simply to log a starting point. */
@@ -205,6 +213,18 @@ const NOTES = {
     [() => true, 'Still training today?', 'Still training today? A short one counts.', 'Still training today? Even 30 minutes counts.', 'Still training today? 30 minutes counts.'],
     [() => true, 'Plans changed?', 'Plans changed? You can move today\'s session.', 'Plans changed? Move today\'s session.', 'Plans changed? Move it. Do not drop it.'],
   ],
+  midday: [
+    [f => f.k > 1, 'Not trained yet today.', '{r} is still open today.', '{r} is not done. Pick a time.', '{r} is not done. {k} days in a row are on the line. Pick a time.'],
+    [() => true, 'Not trained yet today.', '{r} is still open today.', '{r} is not done. Pick a time for it.', 'Half the day is gone. {r} is not done. Pick a time.'],
+  ],
+  last: [
+    [() => true, 'Last call for today.', 'There is still time for a short {r}.', 'Last call. The short version still counts.', 'Last call. Short version, no excuses. Go.'],
+    [f => f.k > 1, 'Last call for today.', 'There is still time for a short {r}.', 'Last call. {k} days in a row end tonight.', 'Your {k} days in a row end tonight. Unless you go now.'],
+  ],
+  vow: [[() => true, 'It is time.', 'It is {t}. You planned {r} now.', 'It is {t}. Time for {r}.', 'It is {t}. You gave your word. {r}, now.']],
+  vowlate: [[() => true, 'Still waiting for you.', 'Did {r} get started?', 'You said {t}. Not started yet.', 'You said {t}. Still not started. Move.']],
+  after: [[() => true, 'Yesterday was missed. Today counts.', 'Yesterday was missed. {r} today.', 'You missed yesterday. {r} today.', 'You missed yesterday. {r} today is not optional. Up.']],
+  answer: [[() => true, 'Yesterday did not happen.', 'Yesterday\'s session was missed. Want to make it up?', 'You missed yesterday. Pick a day to make it up.', 'You missed yesterday. Open Forge and answer for it.']],
   evening: [
     [() => true, 'Training tomorrow.', 'Tomorrow is {r}. Rest well.', '{r} tomorrow. Prepare your gym clothes.', '{r} tomorrow. Clothes out tonight.'],
     [() => true, 'Training tomorrow.', 'A good night helps tomorrow\'s session.', 'Tomorrow starts tonight. Get some sleep.', 'Tomorrow starts tonight. Go to bed.'],
@@ -221,7 +241,7 @@ const NOTES = {
   report: [[() => true, 'Your week is ready.', 'Your week in Forge is ready.', 'Your week in Forge is ready.', 'Your week in Forge. Read it.']],
 };
 /* Messages for the next days, at most `max` a day, outside quiet hours, never on rest days. */
-const PRIORITY = ['morning', 'missed', 'report', 'wins', 'lapse', 'evening'];
+const PRIORITY = ['vow', 'vowlate', 'answer', 'after', 'morning', 'missed', 'last', 'midday', 'report', 'wins', 'lapse', 'evening'];
 const notePlan = (D, now, days = 10) => {
   const N = D.coach.notify, tz = D.profile.tz, today = dayIn(now, tz), out = [], tone = D.coach.tone, name = (D.profile.name || '').split(' ')[0] || 'you', used = {};
   const text = (kind, f, seed) => { const ok = NOTES[kind].filter(l => l[0](f)); used[kind] = (used[kind] == null ? seed : used[kind] + 1); const l = ok[used[kind] % ok.length]; return fill(N.private ? l[1] : l[{ gentle:2, balanced:3, direct:4 }[tone] || 4], f); };
@@ -230,15 +250,19 @@ const notePlan = (D, now, days = 10) => {
     const d = addDays(today, i); if (inBreak(D, d)) continue; const id = planFor(D, d), r = D.routines.find(q => q.id === id), day = primary(D, id, d), mon = mondayOf(d), n = trainDays(D, mon, d).length, ahead = i ? [...Array(i).keys()].filter(k => { const q = addDays(today, k); return q >= mon && primary(D, planFor(D, q), q) && !trainedOn.has(q); }).length : 0, goal = weekGoal(D, mon);
     const bh = r && r.items.some(q => q.ex === 'bench') && historyOf(D, 'bench')[0], bl = bh ? num(Math.max(...work(bh.e).map(s => +s.w || 0))) : r && r.items.some(q => q.ex === 'bench') && baselineOf(D, 'bench') && num(baselineOf(D, 'bench').w || 0), f = { name, r:r && r.name, goal, n:n + ahead, left:goal - n - ahead, bench:!!bl, bw:bl || null, pull:r && r.items.some(q => q.ex === 'pullup'), mu:D.milestones.some(m => m.ex === 'muscleup' && !m.done) }, seed = Math.abs(daysBetween('2026-01-01', d));
     const L = [], done = trainedOn.has(d) || (D.active && !D.active.edit && D.active.date === d); if (day && !done) { L.push(['morning', '#today']); L.push(['missed', '#late']); }
+    /* Not done: it keeps asking. A promised time takes the place of the general reminders before it */
+    const vow = (D.vows || {})[d], skip = ((D.answers || {})[d] || {}).a === 'skip'; if (day && !done && !skip) { const k = i === 0 ? streak(D, d).now : 0, g = { ...f, k, t:vow }; if (vow) { L.push(['vow', '#late', g], ['vowlate', '#late', g]); } if (!vow || vow < N.times.midday) L.push(['midday', '#late', g]); if (!vow || vow < N.times.last) L.push(['last', '#late', g]); } if (skip) for (let q = L.length; q--;) if (['morning', 'missed'].includes(L[q][0])) L.splice(q, 1);
+    /* The morning after. Planned today in advance, and taken back the moment today is done */
+    const y = addDays(d, -1); if (i < 2 && !(D.answers || {})[y] && primary(D, planFor(D, y), y) && !inBreak(D, y) && !trainedOn.has(y) && firstDay(D) && y >= firstDay(D)) { const k = L.findIndex(q => q[0] === 'morning'); if (k >= 0) L[k] = ['after', '#today']; else L.push(['answer', '#answer']); }
     const td = addDays(d, 1), tr = D.routines.find(q => q.id === planFor(D, td)); if (primary(D, planFor(D, td), td) && !inBreak(D, td) && !trainedOn.has(td)) L.push(['evening', '#today', { ...f, r:tr.name }]);
     /* After missed days, one nudge on the next training day in place of the usual one */
     if (day && !done && i === 0 && last && missed(D, last, d).filter(q => q > last).length >= 2) { const k = L.findIndex(q => q[0] === 'morning'); L[k] = ['lapse', '#today']; }
     if (i === 0) { const s = D.sessions.filter(q => q.date === d && !q.solo).pop(), a = s && factsAfter(D, s); if (a && (a.closed || a.pr || a.met)) L.push(['wins', '#today', { ...f, ...a, goal }]); }
     if (noon(d).getDay() === 0 && D.coach.show.report) L.push(['report', '#report']);
-    const T = { ...N.times, lapse:N.times.morning }, S = L.filter(q => N.cats[q[0]] && (q[0] === 'report' || !inQuiet(T[q[0]], N.quiet))).sort((a, b) => PRIORITY.indexOf(a[0]) - PRIORITY.indexOf(b[0])).slice(0, N.max);
-    for (const [kind, url, g] of S) { const at = atZone(d, T[kind], tz); if (at <= now) continue; out.push({ id:kind + '-' + d, kind, date:d, at, title:'Forge', body:text(kind, g || f, seed), url, ttl:{ morning:3600, missed:7200, lapse:7200, evening:5400, report:43200, wins:21600 }[kind] }); }
+    const hm = (t, m) => { const [a, b] = t.split(':').map(Number), x = Math.min(1439, a * 60 + b + m); return `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`; }, T = { ...N.times, lapse:N.times.morning, after:N.times.morning, vow:vow || '00:00', vowlate:hm(vow || '00:00', 20) }, S = L.filter(q => (N.cats[q[0] === 'after' ? 'morning' : q[0]] || q[0].startsWith('vow')) && (q[0] === 'report' || !inQuiet(T[q[0]], N.quiet))).sort((a, b) => PRIORITY.indexOf(a[0]) - PRIORITY.indexOf(b[0])).slice(0, N.max);
+    for (const [kind, url, g] of S) { const at = atZone(d, T[kind], tz); if (at <= now) continue; out.push({ id:kind + '-' + d, kind, date:d, at, title:'Forge', body:text(kind, g || f, seed), url, ttl:{ morning:3600, missed:7200, lapse:7200, evening:5400, report:43200, wins:21600, midday:7200, last:7200, vow:1800, vowlate:3600, after:3600, answer:21600 }[kind] }); }
   }
   return out.sort((a, b) => a.at - b.at);
 };
-const coachDefaults = () => ({ on:true, tone:'direct', rings:{ train:4, move:110, practice:3 }, style:'blocks', show:{ streak:true, rings:true, target:true, lines:true, report:true, milestones:true, short:true }, said:{}, notify:{ on:false, url:'', cats:{ morning:true, missed:true, evening:true, lapse:true, wins:true, report:true }, times:{ morning:'05:35', missed:'06:45', evening:'21:30', report:'19:00', wins:'18:00' }, quiet:['22:00', '05:30'], max:2, private:true } });
-if (typeof module !== 'undefined') Object.assign(module.exports, { streak, wall, wallSize, wallCheck, activeWall, primary, homeMain, ringsFor, weekState, streaks, rolling, missed, targetFor, goalText, goalMet, shortVersion, msNow, msHit, msPct, msNext, msCheck, msSeed, buildReport, saveReports, lineFor, factsBefore, factsAfter, factsProgress, notePlan, atZone, dayIn, mondayOf, coachDefaults, planFor, inQuiet });
+const coachDefaults = () => ({ on:true, tone:'direct', rings:{ train:4, move:110, practice:3 }, style:'blocks', show:{ streak:true, rings:true, target:true, lines:true, report:true, milestones:true, short:true }, said:{}, notify:{ on:false, url:'', cats:{ morning:true, missed:true, evening:true, lapse:true, wins:true, report:true, midday:true, last:true, answer:true }, times:{ midday:'12:30', last:'17:30', answer:'07:00', morning:'05:35', missed:'06:45', evening:'21:30', report:'19:00', wins:'18:00' }, quiet:['22:00', '05:30'], max:5, private:true } });
+if (typeof module !== 'undefined') Object.assign(module.exports, { streak, wall, wallSize, wallCheck, activeWall, primary, homeMain, ringsFor, weekState, streaks, rolling, missed, unanswered, makeupDay, allOut, targetFor, goalText, goalMet, shortVersion, msNow, msHit, msPct, msNext, msCheck, msSeed, buildReport, saveReports, lineFor, factsBefore, factsAfter, factsProgress, notePlan, atZone, dayIn, mondayOf, coachDefaults, planFor, inQuiet });

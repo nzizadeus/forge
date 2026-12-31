@@ -224,14 +224,14 @@ const buildSession = (D, rt, date, now, o = {}) => ({ ...(rt.lad ? { lad:{ n:rt.
 const MIGRATE = { 1: d => ({ ...freshState(), ...d, schema:2, del:d.del || {}, tests:d.tests || [], reported:d.reported || [] }),
   /* 3: coaching. Only adds; nothing already saved is changed. */
   2: d => { const o = { ...freshState(), ...d, schema:3, coach:coachDefaults(), milestones:[], reports:[], breaks:[], weekLog:[] }; o.milestones = msSeed(o); return o; } };
-const migrate = d => { let g = 0; while ((d.schema || 1) < SCHEMA && g++ < 20) d = MIGRATE[d.schema || 1](d); if (d.schema > SCHEMA) throw new Error('This backup was made by a newer version of Forge.'); return { ...freshState(), ...d }; };
+const migrate = d => { let g = 0; while ((d.schema || 1) < SCHEMA && g++ < 20) d = MIGRATE[d.schema || 1](d); if (d.schema > SCHEMA) throw new Error('This backup was made by a newer version of Forge.'); const o = { ...freshState(), ...d }, n = o.coach && o.coach.notify; /* reminders added in 10.7 */ if (n && n.cats.midday == null) o.coach = { ...o.coach, notify:{ ...n, cats:{ ...n.cats, midday:true, last:true, answer:true }, times:{ ...n.times, midday:'12:30', last:'17:30', answer:'07:00' }, max:Math.max(n.max || 0, 5) } }; return o; };
 const LISTS = ['routines','programs','custom','weights','measures','tests','reported','baselines','sessions','milestones','reports','breaks'];
 /* Joins two copies without losing anything: newest edit of each item wins, deletions are remembered. */
 const merge = (a, b) => {
   a = migrate(a); b = migrate(b); const [nw, od] = (b.u || 0) > (a.u || 0) ? [b, a] : [a, b], out = clone(nw); out.del = { ...od.del };
   for (const k in nw.del) out.del[k] = Math.max(out.del[k] || 0, nw.del[k]);
   for (const L of LISTS) { const m = new Map(); for (const x of [...od[L], ...nw[L]]) { const id = x.id, c = m.get(id); if (!c || (x.u || 0) >= (c.u || 0)) m.set(id, x); } out[L] = [...m.values()].filter(x => !(out.del[x.id] >= (x.u || 0) && out.del[x.id])); }
-  out.sessions.sort((x, y) => x.t0 - y.t0); out.prefs = { ...od.prefs, ...nw.prefs }; out.moves = { ...od.moves, ...nw.moves };
+  out.sessions.sort((x, y) => x.t0 - y.t0); out.prefs = { ...od.prefs, ...nw.prefs }; out.moves = { ...od.moves, ...nw.moves }; out.vows = { ...od.vows, ...nw.vows }; out.answers = { ...od.answers, ...nw.answers };
   if (out.active && out.sessions.some(s => s.id === out.active.id) && !out.active.edit) out.active = null;
   return clone(out);
 };
